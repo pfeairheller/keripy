@@ -14,7 +14,7 @@ from keri.core import (Matter, MtrDex, Cigar, Verfer, Prefixer)
 from keri.core import (Signer, Salter, Cipher, CiXDex, Encrypter, Decrypter, )
 from keri.core import (Tiers, )
 from keri.core.indexing import Siger
-from keri.core.signing import MLDSA_SUITES
+from keri.core.signing import MLDSA_SUITES, CiXVarQB64Dex
 
 
 def test_signer():
@@ -1487,9 +1487,67 @@ def test_signer_mldsa():
     """ Done Test """
 
 
+def test_encrypt_decrypt_mldsa_seed():
+    """
+    Test Encrypter and Decrypter round trip of ML-DSA signing seeds which use
+    variable size X25519 sealed box cipher of QB64 plain text
+    """
+    cryptsigner = Signer(raw=bytes(range(32)), code=MtrDex.Ed25519_Seed,
+                         transferable=False)
+    encrypter = Encrypter(verkey=cryptsigner.verfer.qb64)
+    decrypter = Decrypter(seed=cryptsigner.qb64)
+
+    for code in MLDSA_SUITES:
+        signer = Signer(code=code)
+        cipher = encrypter.encrypt(prim=signer)
+        assert cipher.code in CiXVarQB64Dex
+        # 48 char qb64 seed + 48 byte sealed box overhead = 96 bytes so lead 0
+        assert cipher.code == CiXVarQB64Dex.X25519_Cipher_QB64_L0
+
+        # klas inferred from plain text code
+        for transferable in (True, False):
+            plain = decrypter.decrypt(cipher=cipher, transferable=transferable)
+            assert isinstance(plain, Signer)
+            assert plain.qb64 == signer.qb64
+            assert plain.verfer.transferable == transferable
+            assert plain.verfer.raw == signer.verfer.raw
+
+        # explicit klas and qb64 and qb2 forms
+        plain = decrypter.decrypt(qb64=cipher.qb64, klas=Signer, transferable=True)
+        assert plain.verfer.qb64 == signer.verfer.qb64
+        plain = decrypter.decrypt(qb2=cipher.qb2, klas=Signer, transferable=True)
+        assert plain.verfer.qb64 == signer.verfer.qb64
+        plain = cipher.decrypt(seed=cryptsigner.qb64, transferable=True)
+        assert plain.verfer.qb64 == signer.verfer.qb64
+        assert decrypter.decrypt(cipher=cipher, bare=True) == signer.qb64b
+
+    # salt as variable size qb64 cipher infers Salter
+    salter = Salter(raw=b'0123456789abcdef')
+    cipher = encrypter.encrypt(prim=salter, code=CiXVarQB64Dex.X25519_Cipher_QB64_L0)
+    plain = decrypter.decrypt(cipher=cipher)
+    assert isinstance(plain, Salter)
+    assert plain.qb64 == salter.qb64
+
+    # qb64 plain text with code that has no default klas
+    verfer = Signer(code=MtrDex.ML_DSA_44_Seed).verfer
+    cipher = encrypter.encrypt(prim=verfer, code=CiXVarQB64Dex.X25519_Cipher_QB64_L0)
+    with pytest.raises(kering.InvalidCodeError):
+        decrypter.decrypt(cipher=cipher)
+    assert decrypter.decrypt(cipher=cipher, klas=Verfer).qb64 == verfer.qb64
+
+    # existing fixed size Ed25519 seed cipher unchanged
+    signer = Signer(code=MtrDex.Ed25519_Seed)
+    cipher = encrypter.encrypt(prim=signer)
+    assert cipher.code == MtrDex.X25519_Cipher_Seed
+    assert decrypter.decrypt(cipher=cipher, transferable=True).qb64 == signer.qb64
+
+    """ Done Test """
+
+
 if __name__ == "__main__":
     test_signer()
     test_signer_mldsa()
+    test_encrypt_decrypt_mldsa_seed()
     test_salter()
     test_gensignerswithsalter()
     test_cipher_closs()

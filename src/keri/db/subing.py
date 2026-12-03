@@ -1381,6 +1381,34 @@ class CatCesrIoSetSuber(CatCesrSuberBase, IoSetSuber):
 
 
 
+# Max qb64 chars of a public key used verbatim as the keystore db key for that
+# public key. Longer public keys (such as ML-DSA) exceed LMDB's max key size
+# (511 bytes) so are keyed by the Blake3-256 digest of the public key qb64.
+# This is a fixed rule. Changing it would strand entries already stored.
+MaxPubKeySize = 128
+
+
+def dbKeyForPub(pub: str | bytes | memoryview) -> str:
+    """Returns keystore db key for public key qb64 pub.
+
+    Returns:
+        key (str): pub itself when len(pub) <= MaxPubKeySize else qb64 of
+            Blake3-256 digest of pub. The digest code 'E' is never a public key
+            code so the two forms are distinguishable. Existing public key
+            codes are all at most 80 chars so their db keys are unchanged.
+
+    Parameters:
+        pub (str | bytes | memoryview): qb64 of public key
+    """
+    if isinstance(pub, memoryview):
+        pub = bytes(pub)
+    if hasattr(pub, "encode"):
+        pub = pub.encode("utf-8")
+    if len(pub) <= MaxPubKeySize:
+        return pub.decode("utf-8")
+    return coring.Diger(ser=pub, code=coring.MtrDex.Blake3_256).qb64
+
+
 class SignerSuber(CesrSuber):
     """
     Sub class of CesrSuber where data is Signer subclass instance .qb64b propery
@@ -1388,9 +1416,14 @@ class SignerSuber(CesrSuber):
     of the signer.verfer to get the transferable property of the verfer
     Automatically serializes and deserializes from qb64b to/from Signer instances
 
-    Assumes that last or only element of db key from keys for all entries is the qb64
+    Assumes that last or only element of keys for all entries is the qb64
     of a public key for the associated Verfer instance. This allows returned
     Signer instance to have its .transferable property set correctly.
+
+    The last element is stored in the db key as dbKeyForPub(pub), which is the
+    pub itself for small public keys or the digest of the pub for large public
+    keys such as ML-DSA. Callers always use the pub itself in keys and
+    .getItemIter always yields the pub itself in keys.
     """
 
     def __init__(self, *pa, klas: Type[core.Signer] = core.Signer, **kwa):
@@ -1405,6 +1438,77 @@ class SignerSuber(CesrSuber):
                              "".format(klas, core.Signer))
         super(SignerSuber, self).__init__(*pa, **kwa)
         self.klas = klas
+
+
+    def _pubkeys(self, keys: str|bytes|memoryview|Iterable):
+        """Returns keys as tuple of strs with last element the pub as given
+
+        Parameters:
+           keys (str | bytes | memoryview | Iterable[str | bytes]): db key or
+                        Iterable of (str | bytes) whose last element is pub
+        """
+        if isinstance(keys, memoryview) or hasattr(keys, "decode") or hasattr(keys, "encode"):
+            return self._tokeys(keys)
+        return tuple(key.decode("utf-8") if hasattr(key, "decode") else key
+                     for key in keys)
+
+
+    def _tokey(self, keys: str|bytes|memoryview|Iterable[str|bytes|memoryview],
+                topive: bool=False):
+        """
+        Converts keys to key bytes as SuberBase._tokey but with last element
+        of keys, the pub, replaced by dbKeyForPub(pub) unless topive which is
+        a partial key from top branch of key space.
+
+        Parameters:
+            see SuberBase._tokey
+        """
+        if not topive:
+            keys = self._pubkeys(keys)
+            if keys and keys[-1]:
+                keys = keys[:-1] + (dbKeyForPub(keys[-1]), )
+        return super(SignerSuber, self)._tokey(keys, topive=topive)
+
+
+    def _load(self, val: bytes|memoryview, transferable: bool,
+              decrypter: core.Decrypter = None):
+        """Returns .klas instance from db value val decrypting first when
+        decrypter is provided.
+        """
+        if decrypter:
+            return decrypter.decrypt(qb64=bytes(val), klas=self.klas,
+                                     transferable=transferable)
+        return self.klas(qb64b=bytes(val), transferable=transferable)
+
+
+    def _item(self, key: bytes|memoryview, val: bytes|memoryview,
+              decrypter: core.Decrypter = None):
+        """Returns tuple (keys, signer) for db item at key with val where
+        last element of keys is the pub even when db key holds digest of pub.
+
+        When db key holds digest of pub, the signer is rebuilt from its seed and
+        transferable is determined by which verfer code, transferable or not,
+        digests to the db key.
+
+        Raises:
+            ValueError: when neither transferable nor non-transferable verfer
+                of stored seed matches db key
+        """
+        ikeys = self._tokeys(key)
+        last = ikeys[-1]
+        if coring.Matter(qb64=last).code in coring.DigDex:  # digest of pub
+            signer = self._load(val, transferable=True, decrypter=decrypter)
+            if dbKeyForPub(signer.verfer.qb64) != last:
+                signer = self.klas(raw=signer.raw, code=signer.code,
+                                   transferable=False)
+                if dbKeyForPub(signer.verfer.qb64) != last:
+                    raise ValueError(f"Stored signer does not match db key "
+                                     f"{last}.")
+            return (ikeys[:-1] + (signer.verfer.qb64, ), signer)
+
+        verfer = coring.Verfer(qb64=last)
+        return (ikeys, self._load(val, transferable=verfer.transferable,
+                                  decrypter=decrypter))
 
 
     def get(self, keys: Union[str, Iterable]):
@@ -1427,12 +1531,17 @@ class SignerSuber(CesrSuber):
             use signer here
 
         """
-        key = self._tokey(keys)  # keys maybe string or tuple
-        val = self.db.getVal(db=self.sdb, key=key)
-        keys = self._tokeys(key)  # verkey is last split if any
-        verfer = coring.Verfer(qb64b=keys[-1])  # last split
-        return (self.klas(qb64b=bytes(val), transferable=verfer.transferable)
-                if val is not None else None)
+        return self._get(keys)
+
+
+    def _get(self, keys: Union[str, Iterable], decrypter: core.Decrypter = None):
+        """Gets Signer at keys decrypting when decrypter provided. See .get"""
+        val = self.db.getVal(db=self.sdb, key=self._tokey(keys))
+        if val is None:
+            return None
+        verfer = coring.Verfer(qb64=self._pubkeys(keys)[-1])  # pub as given
+        return self._load(val, transferable=verfer.transferable,
+                          decrypter=decrypter)
 
 
     def getItemIter(self, keys: str | bytes | memoryview | Iterable = "",
@@ -1442,7 +1551,8 @@ class SignerSuber(CesrSuber):
             iterator (Iteratore: tuple (key, val) over the all the items in
             subdb whose key startswith key made from keys. Keys may be keyspace
             prefix to return branches of key space. When keys is empty then
-            returns all items in subdb
+            returns all items in subdb. Last element of each yielded key is
+            always the pub.
 
         Parameters:
             keys (Iterable): tuple of bytes or strs that may be a truncation of
@@ -1458,12 +1568,15 @@ class SignerSuber(CesrSuber):
                 partial ending in sep regardless of top value
 
         """
+        yield from self._iter(keys, topive=topive)
+
+
+    def _iter(self, keys: str|bytes|memoryview|Iterable = "",
+              decrypter: core.Decrypter = None, *, topive=False):
+        """Iterates items decrypting when decrypter provided. See .getItemIter"""
         for key, val in self.db.getTopItemIter(db=self.sdb,
                                         top=self._tokey(keys, topive=topive)):
-            ikeys = self._tokeys(key)  # verkey is last split if any
-            verfer = coring.Verfer(qb64b=ikeys[-1])   # last split
-            yield (ikeys, self.klas(qb64b=bytes(val),
-                                   transferable=verfer.transferable))
+            yield self._item(key, val, decrypter=decrypter)
 
 
 class CryptSignerSuber(SignerSuber):
@@ -1474,9 +1587,10 @@ class CryptSignerSuber(SignerSuber):
     of the signer.verfer to get the transferable property of the verfer
     Automatically serializes and deserializes from qb64b to/from Signer instances
 
-    Assumes that last or only element of db key from keys for all entries is the qb64
+    Assumes that last or only element of keys for all entries is the qb64
     of a public key for the associated Verfer instance. This allows returned
     Signer instance to have its .transferable property set correctly.
+    See SignerSuber for db key of large public keys.
     """
 
     def put(self, keys: Union[str, Iterable], val: coring.Matter,
@@ -1522,7 +1636,6 @@ class CryptSignerSuber(SignerSuber):
                                val=val.qb64b))
 
 
-
     def get(self, keys: Union[str, Iterable], decrypter: core.Decrypter = None):
         """
         Gets Signer instance at keys. If decrypter then assumes value in db was
@@ -1547,17 +1660,7 @@ class CryptSignerSuber(SignerSuber):
             use signer here
 
         """
-        key = self._tokey(keys)  # keys maybe string or tuple
-        val = self.db.getVal(db=self.sdb, key=key)
-        if val is None:
-            return None
-        keys = self._tokeys(key)  # verkey is last split if any
-        verfer = coring.Verfer(qb64b=keys[-1])  # last split
-        if decrypter:
-            return (decrypter.decrypt(qb64=bytes(val),
-                                      transferable=verfer.transferable))
-        return (self.klas(qb64b=bytes(val), transferable=verfer.transferable))
-
+        return self._get(keys, decrypter=decrypter)
 
 
     def getItemIter(self, keys: str|bytes|memoryview|Iterable= "",
@@ -1567,7 +1670,8 @@ class CryptSignerSuber(SignerSuber):
             items (Iterator): of tuples (key, val) over the all the items in
             subdb whose key startswith key made from keys. Keys may be keyspace
             prefix to return branches of key space. When keys is empty then
-            returns all items in subdb
+            returns all items in subdb. Last element of each yielded key is
+            always the pub.
 
         decrypter (core.Decrypter): optional. If provided assumes value in
                 db was encrypted and so decrypts before converting to Signer.
@@ -1586,16 +1690,7 @@ class CryptSignerSuber(SignerSuber):
                 partial ending in sep regardless of top value
 
         """
-        for key, val in self.db.getTopItemIter(db=self.sdb,
-                                        top=self._tokey(keys, topive=topive)):
-            ikeys = self._tokeys(key)  # verkey is last split if any
-            verfer = coring.Verfer(qb64b=ikeys[-1])   # last split
-            if decrypter:
-                yield (ikeys, decrypter.decrypt(qb64=bytes(val),
-                                            transferable=verfer.transferable))
-            else:
-                yield (ikeys, self.klas(qb64b=bytes(val),
-                                            transferable=verfer.transferable))
+        yield from self._iter(keys, decrypter=decrypter, topive=topive)
 
 class SerderSuberBase(SuberBase):
     """

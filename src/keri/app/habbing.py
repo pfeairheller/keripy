@@ -18,7 +18,7 @@ from .. import kering
 from .. import core
 from ..core import (coring, eventing, parsing, routing, serdering, indexing,
                     Counter, Codens)
-from ..db import dbing, basing
+from ..db import dbing, basing, subing
 from ..kering import MissingSignatureError, Roles
 
 logger = help.ogler.getLogger()
@@ -2277,7 +2277,8 @@ class Hab(BaseHab):
 
         self.pre = serder.ked["i"]  # new pre
 
-        opre = verfers[0].qb64  # default zeroth original pre from key store
+        # default zeroth original pre from key store, digest of key when too large
+        opre = subing.dbKeyForPub(verfers[0].qb64)
         self.mgr.move(old=opre, new=self.pre)  # move to incept event pre
 
         # may want db method that updates .habs. and .prefixes together

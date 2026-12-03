@@ -3286,6 +3286,116 @@ def test_crypt_signer_suber():
 
 
 
+def test_signer_suber_large_pubs():
+    """
+    Test SignerSuber and CryptSignerSuber with public keys too large for LMDB
+    keys (ML-DSA) which are keyed by digest of public key, mixed with small
+    public keys (Ed25519) which are keyed by public key itself.
+    """
+    assert subing.MaxPubKeySize == 128
+    small = 'DIYsYWYwtVo9my0dUHQA0-_ZEts8B5XdvXpHGtHpcR4h'
+    assert subing.dbKeyForPub(small) == small
+    assert subing.dbKeyForPub(small.encode()) == small
+    assert subing.dbKeyForPub(memoryview(small.encode())) == small
+
+    edSigner = core.Signer(raw=bytes(range(32)), code=coring.MtrDex.Ed25519_Seed)
+    signers = [core.Signer(raw=bytes(range(32)), code=code, transferable=trans)
+               for code in (coring.MtrDex.ML_DSA_44_Seed,
+                            coring.MtrDex.ML_DSA_65_Seed,
+                            coring.MtrDex.ML_DSA_87_Seed)
+               for trans in (True, False)]
+    for signer in signers:
+        dkey = subing.dbKeyForPub(signer.verfer.qb64)
+        assert len(dkey) == 44
+        assert dkey == coring.Diger(ser=signer.verfer.qb64b,
+                                    code=coring.MtrDex.Blake3_256).qb64
+
+    cryptsigner = core.Signer(raw=b'h,#|\x8ap"\x12\xc43t2\xa6\xe1\x18\x19\xf0f2,y\xc4\xc21@\xf5@\x15.\xa2\x1a\xcf',
+                              code=coring.MtrDex.Ed25519_Seed, transferable=False)
+    encrypter = core.Encrypter(verkey=cryptsigner.verfer.qb64)
+    decrypter = core.Decrypter(seed=cryptsigner.qb64)
+
+    with dbing.openLMDB() as db:
+        # plain SignerSuber
+        sdb = subing.SignerSuber(db=db, subkey='plain.')
+        for signer in signers + [edSigner]:
+            pub = signer.verfer.qb64
+            assert sdb.put(keys=(pub, ), val=signer)
+            assert not sdb.put(keys=(pub, ), val=signer)  # already there
+            actual = sdb.get(keys=pub)  # str key also works
+            assert actual.qb64 == signer.qb64
+            assert actual.verfer.qb64 == pub
+            assert actual.verfer.transferable == signer.verfer.transferable
+            # raw db key is digest for large pub and pub itself for small pub
+            raw = db.getVal(db=sdb.sdb, key=subing.dbKeyForPub(pub).encode())
+            assert bytes(raw) == signer.qb64b
+
+        assert db.getVal(db=sdb.sdb, key=edSigner.verfer.qb64b) is not None
+
+        items = list(sdb.getItemIter())
+        assert len(items) == len(signers) + 1
+        pubs = {signer.verfer.qb64: signer for signer in signers + [edSigner]}
+        for keys, signer in items:
+            assert keys[-1] in pubs  # yields pub not digest
+            assert signer.verfer.qb64 == keys[-1]
+            assert signer.verfer.transferable == pubs[keys[-1]].verfer.transferable
+
+        # iterate a single entry using its full key
+        pub = signers[2].verfer.qb64
+        items = list(sdb.getItemIter(keys=(pub, )))
+        assert len(items) == 1
+        assert items[0][0] == (pub, )
+
+        for signer in signers:
+            assert sdb.rem(signer.verfer.qb64)
+            assert sdb.get(signer.verfer.qb64) is None
+        assert sdb.cntAll() == 1
+
+        # CryptSignerSuber with and without encryption
+        cdb = subing.CryptSignerSuber(db=db, subkey='crypt.')
+        for signer in signers:
+            pub = signer.verfer.qb64
+            assert cdb.put(keys=pub, val=signer, encrypter=encrypter)
+            raw = db.getVal(db=cdb.sdb, key=subing.dbKeyForPub(pub).encode())
+            cipher = core.Cipher(qb64b=bytes(raw))
+            assert cipher.code in core.CiXDex
+            assert bytes(raw) != signer.qb64b
+            actual = cdb.get(keys=pub, decrypter=decrypter)
+            assert actual.qb64 == signer.qb64
+            assert actual.verfer.qb64 == pub
+
+        cdb.put(keys=edSigner.verfer.qb64, val=edSigner, encrypter=encrypter)
+        items = list(cdb.getItemIter(decrypter=decrypter))
+        assert len(items) == len(signers) + 1
+        for keys, signer in items:
+            assert signer.verfer.qb64 == keys[-1]
+            assert signer.verfer.transferable == pubs[keys[-1]].verfer.transferable
+
+        # re-encrypt in place by pinning iterated items as updateAeid does
+        cryptsigner1 = core.Signer(code=coring.MtrDex.Ed25519_Seed, transferable=False)
+        encrypter1 = core.Encrypter(verkey=cryptsigner1.verfer.qb64)
+        decrypter1 = core.Decrypter(seed=cryptsigner1.qb64)
+        for keys, signer in list(cdb.getItemIter(decrypter=decrypter)):
+            assert cdb.pin(keys, signer, encrypter=encrypter1)
+        assert cdb.cntAll() == len(signers) + 1
+        for signer in signers + [edSigner]:
+            actual = cdb.get(signer.verfer.qb64, decrypter=decrypter1)
+            assert actual.qb64 == signer.qb64
+
+        # pin unencrypted then read without decrypter
+        signer = signers[0]
+        assert cdb.pin(signer.verfer.qb64, signer)
+        assert cdb.get(signer.verfer.qb64).qb64 == signer.qb64
+
+        # corrupt entry stored at digest of a different pub raises on iteration
+        bad = subing.CryptSignerSuber(db=db, subkey='bad.')
+        bad.put(keys=signers[0].verfer.qb64, val=signers[2])
+        with pytest.raises(ValueError):
+            list(bad.getItemIter())
+
+    """ Done Test """
+
+
 if __name__ == "__main__":
     test_suber()
     test_on_suber()
@@ -3307,3 +3417,4 @@ if __name__ == "__main__":
     test_schemer_suber()
     test_signer_suber()
     test_crypt_signer_suber()
+    test_signer_suber_large_pubs()

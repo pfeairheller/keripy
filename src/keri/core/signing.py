@@ -932,6 +932,8 @@ class Encrypter(Matter):
                     code = MtrDex.X25519_Cipher_Salt
                 elif prim.code == MtrDex.Ed25519_Seed:  # future other seed codes
                     code = MtrDex.X25519_Cipher_Seed
+                elif prim.code in MLDSA_SUITES:  # variable size qb64 plain text
+                    code = CiXVarQB64Dex.X25519_Cipher_QB64_L0  # Matter adjusts lead
                 else:
                     raise InvalidValueError(f"Unsupported primitive with code ="
                                             f" {prim.code} when cipher code is "
@@ -1125,6 +1127,8 @@ class Decrypter(Matter):
                     klas = Signer
                 elif cipher.code in CiXVarStrmDex:
                     klas = Streamer
+                elif cipher.code in CiXVarQB64Dex:  # infer klas from plain text code
+                    klas = Decrypter._klasOfQB64(plain)
                 else:
                     raise InvalidCodeError(f"Unsupported cipher code = {cipher.code}"
                                            f" when klas missing.")
@@ -1137,3 +1141,24 @@ class Decrypter(Matter):
                 return klas(stream=plain)
             else:
                 raise InvalidCodeError(f"Unsupported cipher code = {cipher.code}.")
+
+
+    # seed codes of plain text whose default klas is Signer
+    SeedCodes = (MtrDex.Ed25519_Seed, MtrDex.ECDSA_256r1_Seed,
+                 MtrDex.ECDSA_256k1_Seed) + tuple(MLDSA_SUITES)
+
+    @staticmethod
+    def _klasOfQB64(plain):
+        """Returns default klas, Signer or Salter, for qb64 plain text given
+        its derivation code.
+
+        Raises:
+            InvalidCodeError: when plain text code has no default klas
+        """
+        code = Matter(qb64b=plain).code
+        if code in Decrypter.SeedCodes:
+            return Signer
+        if code == MtrDex.Salt_128:
+            return Salter
+        raise InvalidCodeError(f"Unsupported qb64 plain text code = {code}"
+                               f" when klas missing.")

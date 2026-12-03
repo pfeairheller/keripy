@@ -1030,7 +1030,8 @@ class Manager:
                     nxt=PubLot(pubs=[signer.verfer.qb64 for signer in nsigners],
                                    ridx=ridx+1, kidx=kidx+len(icodes), dt=dt))
 
-        pre = verfers[0].qb64b
+        # default temporary pre is first public key or its digest when too large
+        pre = subing.dbKeyForPub(verfers[0].qb64).encode("utf-8")
         if not self.ks.pres.put(pre, val=coring.Prefixer(qb64=pre)):
             raise ValueError("Already incepted pre={}.".format(pre.decode("utf-8")))
 
@@ -1553,8 +1554,9 @@ class Manager:
                                         code=core.MtrDex.X25519_Cipher_Salt).qb64),
                             stem=creator.stem,
                             tier=creator.tier)
-                pre = csigners[0].verfer.qb64b
-                ipre = csigners[0].verfer.qb64
+                # temporary pre is first public key or its digest when too large
+                ipre = subing.dbKeyForPub(csigners[0].verfer.qb64)
+                pre = ipre.encode("utf-8")
                 if not self.ks.pres.put(pre, val=coring.Prefixer(qb64=pre)):
                     raise ValueError("Already incepted pre={}.".format(pre.decode("utf-8")))
 

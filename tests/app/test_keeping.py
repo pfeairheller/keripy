@@ -2008,5 +2008,141 @@ def test_manager_sign_dual_indices():
     assert not manager.ks.opened
     """End Test"""
 
+def test_manager_mldsa():
+    """
+    Test Manager with ML-DSA keys whose public keys are too large to be LMDB
+    keys so are stored in keystore keyed by digest of public key.
+    """
+    from keri.db import subing
+
+    salt = core.Salter(raw=b'0123456789abcdef').qb64
+    cryptsigner0 = core.Signer(raw=bytes(range(32)), code=coring.MtrDex.Ed25519_Seed,
+                               transferable=False)
+    cryptsigner1 = core.Signer(raw=bytes(range(1, 33)), code=coring.MtrDex.Ed25519_Seed,
+                               transferable=False)
+    ser = b'abcdefghijklmnopqrstuvwxyz0123456789'
+
+    codes = (coring.MtrDex.ML_DSA_44_Seed, coring.MtrDex.ML_DSA_65_Seed,
+             coring.MtrDex.ML_DSA_87_Seed)
+
+    for aeid, seed in ((None, None), (cryptsigner0.verfer.qb64, cryptsigner0.qb64)):
+        for algo in (keeping.Algos.salty, keeping.Algos.randy):
+            for code in codes:
+                with keeping.openKS() as ks:
+                    kwa = dict(ks=ks, salt=salt)
+                    if aeid:
+                        kwa.update(aeid=aeid, seed=seed)
+                    manager = keeping.Manager(**kwa)
+
+                    verfers, digers = manager.incept(icount=2, icode=code,
+                                                     ncount=2, ncode=code,
+                                                     algo=algo, temp=True)
+                    assert len(verfers) == len(digers) == 2
+                    verCode = verfers[0].code
+                    assert verCode == core.signing.MLDSA_SUITES[code].ver
+                    for diger in digers:
+                        assert diger.code == coring.MtrDex.Blake3_256
+
+                    # temporary pre is digest of first public key
+                    opre = subing.dbKeyForPub(verfers[0].qb64)
+                    assert opre != verfers[0].qb64
+                    assert len(opre) == 44
+                    assert manager.ks.pres.get(opre).qb64 == opre
+                    assert manager.ks.prms.get(opre).algo == algo
+                    ps = manager.ks.sits.get(opre)
+                    assert ps.new.pubs == [verfer.qb64 for verfer in verfers]
+
+                    # secrets stored and retrievable by public key
+                    for verfer in verfers:
+                        signer = manager.ks.pris.get(verfer.qb64,
+                                                     decrypter=manager.decrypter)
+                        assert signer.verfer.qb64 == verfer.qb64
+                        if aeid:  # encrypted in db so not readable without decrypter
+                            with pytest.raises(Exception):
+                                manager.ks.pris.get(verfer.qb64)
+
+                    # indexed signatures
+                    sigers = manager.sign(ser, verfers=verfers)
+                    assert len(sigers) == 2
+                    for i, siger in enumerate(sigers):
+                        assert siger.code == core.signing.MLDSA_SUITES[code].big
+                        assert siger.index == i
+                        assert verfers[i].verify(siger.raw, ser)
+
+                    # non-indexed signatures by pubs
+                    cigars = manager.sign(ser, pubs=[verfer.qb64 for verfer in verfers],
+                                          indexed=False)
+                    for i, cigar in enumerate(cigars):
+                        assert cigar.code == core.signing.MLDSA_SUITES[code].sig
+                        assert verfers[i].verify(cigar.raw, ser)
+
+                    # move to permanent pre then rotate
+                    pre = coring.Diger(ser=b'inception event').qb64
+                    manager.move(old=opre, new=pre)
+                    assert manager.ks.pres.get(opre).qb64 == pre
+                    assert manager.ks.sits.get(pre) is not None
+
+                    oldpubs = [verfer.qb64 for verfer in verfers]
+                    rverfers, rdigers = manager.rotate(pre=pre, ncount=2, ncode=code,
+                                                       temp=True)
+                    assert [coring.Diger(ser=verfer.qb64b).qb64 for verfer in rverfers] \
+                        == [diger.qb64 for diger in digers]
+                    for pub in oldpubs:  # just retired secrets kept until next rotation
+                        assert manager.ks.pris.get(pub, decrypter=manager.decrypter) is not None
+                    sigers = manager.sign(ser, verfers=rverfers)
+                    for i, siger in enumerate(sigers):
+                        assert rverfers[i].verify(siger.raw, ser)
+
+                    # second rotation erases prior old inception secrets
+                    rverfers, rdigers = manager.rotate(pre=pre, ncount=2, ncode=code,
+                                                       temp=True)
+                    for pub in oldpubs:
+                        assert manager.ks.pris.get(pub, decrypter=manager.decrypter) is None
+                    sigers = manager.sign(ser, verfers=rverfers)
+                    for i, siger in enumerate(sigers):
+                        assert rverfers[i].verify(siger.raw, ser)
+
+                    if aeid:  # re-encrypt all secrets with new aeid
+                        manager.updateAeid(cryptsigner1.verfer.qb64, cryptsigner1.qb64)
+                        assert manager.aeid == cryptsigner1.verfer.qb64
+                        sigers = manager.sign(ser, verfers=rverfers)
+                        for i, siger in enumerate(sigers):
+                            assert rverfers[i].verify(siger.raw, ser)
+                        # remove encryption entirely
+                        manager.updateAeid('', cryptsigner1.qb64)
+                        for verfer in rverfers:
+                            assert manager.ks.pris.get(verfer.qb64).verfer.qb64 == verfer.qb64
+
+    # non-transferable and mixed key types in one inception
+    with keeping.openKS() as ks:
+        manager = keeping.Manager(ks=ks, salt=salt)
+        verfers, digers = manager.incept(icount=1, icode=coring.MtrDex.ML_DSA_65_Seed,
+                                         ncount=0, transferable=False, temp=True)
+        assert verfers[0].code == coring.MtrDex.ML_DSA_65N
+        assert not verfers[0].transferable
+        assert digers == []
+        signer = manager.ks.pris.get(verfers[0].qb64)
+        assert not signer.verfer.transferable
+        assert verfers[0].verify(manager.sign(ser, verfers=verfers, indexed=False)[0].raw, ser)
+
+        verfers, digers = manager.incept(icodes=[coring.MtrDex.Ed25519_Seed,
+                                                 coring.MtrDex.ML_DSA_65_Seed],
+                                         ncodes=[coring.MtrDex.ML_DSA_44_Seed,
+                                                 coring.MtrDex.Ed25519_Seed],
+                                         temp=True)
+        assert [verfer.code for verfer in verfers] == [coring.MtrDex.Ed25519,
+                                                       coring.MtrDex.ML_DSA_65]
+        # first key is small so temporary pre is the key itself as before
+        assert manager.ks.pres.get(verfers[0].qb64).qb64 == verfers[0].qb64
+        sigers = manager.sign(ser, verfers=verfers)
+        assert [siger.code for siger in sigers] == [IdrDex.Ed25519_Sig,
+                                                    IdrDex.ML_DSA_65_Big_Sig]
+        for i, siger in enumerate(sigers):
+            assert verfers[i].verify(siger.raw, ser)
+
+    """ Done Test """
+
+
 if __name__ == "__main__":
     test_manager_sign_dual_indices()
+    test_manager_mldsa()
