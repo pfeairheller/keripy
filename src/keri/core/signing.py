@@ -4,13 +4,14 @@ keri.core.signing module
 
 Provides support Signer class
 """
+from collections import namedtuple
 from dataclasses import dataclass, astuple, asdict
 
 import pysodium
 
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
-from cryptography.hazmat.primitives.asymmetric import ec, utils
+from cryptography.hazmat.primitives.asymmetric import ec, utils, mldsa
 
 from ..kering import (EmptyMaterialError, InvalidCodeError, InvalidSizeError,
                       InvalidValueError)
@@ -26,6 +27,35 @@ from .streaming import Streamer
 DSS_SIG_MODE = "fips-186-3"
 ECDSA_256r1_SEEDBYTES = 32
 ECDSA_256k1_SEEDBYTES = 32
+ML_DSA_SEEDBYTES = 32  # FIPS 204 private key seed xi
+
+# ML-DSA (FIPS 204) signing suite entry for a given seed code
+# klas is the cryptography private key class for the parameter set
+# ver is transferable verifier code, verN is non-transferable verifier code
+# sig is non-indexed signature code (Cigar)
+# big and bigCrt are dual and current only indexed signature codes (Siger)
+MLDSAge = namedtuple("MLDSAge", "klas ver verN sig big bigCrt")
+
+MLDSA_SUITES = {
+    MtrDex.ML_DSA_44_Seed: MLDSAge(klas=mldsa.MLDSA44PrivateKey,
+                                   ver=MtrDex.ML_DSA_44,
+                                   verN=MtrDex.ML_DSA_44N,
+                                   sig=MtrDex.ML_DSA_44_Sig,
+                                   big=IdrDex.ML_DSA_44_Big_Sig,
+                                   bigCrt=IdrDex.ML_DSA_44_Big_Crt_Sig),
+    MtrDex.ML_DSA_65_Seed: MLDSAge(klas=mldsa.MLDSA65PrivateKey,
+                                   ver=MtrDex.ML_DSA_65,
+                                   verN=MtrDex.ML_DSA_65N,
+                                   sig=MtrDex.ML_DSA_65_Sig,
+                                   big=IdrDex.ML_DSA_65_Big_Sig,
+                                   bigCrt=IdrDex.ML_DSA_65_Big_Crt_Sig),
+    MtrDex.ML_DSA_87_Seed: MLDSAge(klas=mldsa.MLDSA87PrivateKey,
+                                   ver=MtrDex.ML_DSA_87,
+                                   verN=MtrDex.ML_DSA_87N,
+                                   sig=MtrDex.ML_DSA_87_Sig,
+                                   big=IdrDex.ML_DSA_87_Big_Sig,
+                                   bigCrt=IdrDex.ML_DSA_87_Big_Crt_Sig),
+}
 
 
 
@@ -98,6 +128,9 @@ class Signer(Matter):
             elif code == MtrDex.ECDSA_256k1_Seed:
                 raw = pysodium.randombytes(ECDSA_256k1_SEEDBYTES)
                 super(Signer, self).__init__(raw=bytes(raw), code=code, **kwa)
+            elif code in MLDSA_SUITES:
+                raw = pysodium.randombytes(ML_DSA_SEEDBYTES)
+                super(Signer, self).__init__(raw=bytes(raw), code=code, **kwa)
 
             else:
                 raise ValueError("Unsupported signer code = {}.".format(code))
@@ -124,6 +157,13 @@ class Signer(Matter):
             verfer = Verfer(raw=verkey,
                             code=MtrDex.ECDSA_256k1 if transferable
                             else MtrDex.ECDSA_256k1N)
+        elif self.code in MLDSA_SUITES:
+            self._sign = self._mldsa
+            suite = MLDSA_SUITES[self.code]
+            sigkey = suite.klas.from_seed_bytes(self.raw)
+            verkey = sigkey.public_key().public_bytes_raw()
+            verfer = Verfer(raw=verkey,
+                            code=suite.ver if transferable else suite.verN)
         else:
             raise ValueError("Unsupported signer code = {}.".format(self.code))
 
@@ -158,6 +198,7 @@ class Signer(Matter):
         """
         return (self._sign(ser=ser,
                            seed=self.raw,
+                           code=self.code,
                            verfer=self.verfer,
                            index=index,
                            only=only,
@@ -320,6 +361,49 @@ class Signer(Matter):
                     code = IdrDex.ECDSA_256k1_Sig  # use  small both same
                 else:  # otherwise big or both not same so use big both
                     code = IdrDex.ECDSA_256k1_Big_Sig  # use use big both
+
+            return Siger(raw=sig, code=code, index=index, ondex=ondex, verfer=verfer,)
+
+    @staticmethod
+    def _mldsa(ser, seed, code, verfer, index, only=False, ondex=None, **kwa):
+        """
+        Returns signature as either Cigar or Siger instance as appropriate for
+        ML-DSA (FIPS 204) digital signatures given index and ondex values.
+
+        Signing uses the empty FIPS 204 context string and hedged (randomized)
+        signing so signatures on the same ser are not byte for byte repeatable
+        but all verify.
+
+        ML-DSA indexed signatures only have big (eight char) codes with three
+        char index and three char ondex so there is no small code alternative.
+
+        Parameters:
+            ser (bytes): serialization to be signed
+            seed (bytes):  raw binary 32 byte seed (private key)
+            code (str): seed code that selects ML-DSA parameter set
+            verfer (Verfer): instance. verfer.raw is public key
+            index (int |None): main index offset into list such as current signing
+                None means return non-indexed Cigar
+                Not None means return indexed Siger with Indexer code derived
+                    from index, conly, and ondex values
+            only (bool): True means main index only list, ondex ignored
+                          False means both index lists (default), ondex used
+            ondex (int | None): other index offset into list such as prior next
+        """
+        suite = MLDSA_SUITES[code]
+        sigkey = suite.klas.from_seed_bytes(seed)
+        sig = sigkey.sign(ser)
+
+        if index is None:  # Must be Cigar i.e. non-indexed signature
+            return Cigar(raw=sig, code=suite.sig, verfer=verfer)
+        else:  # Must be Siger i.e. indexed signature
+            if only:  # only main index ondex not used
+                ondex = None
+                code = suite.bigCrt  # use big current only
+            else:  # both
+                if ondex is None:
+                    ondex = index  # enable default to be same
+                code = suite.big  # use big both
 
             return Siger(raw=sig, code=code, index=index, ondex=ondex, verfer=verfer,)
 

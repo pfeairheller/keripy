@@ -22,7 +22,7 @@ import hashlib
 from cryptography import exceptions
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
-from cryptography.hazmat.primitives.asymmetric import ec, utils
+from cryptography.hazmat.primitives.asymmetric import ec, utils, mldsa
 
 from ..kering import MaxON
 
@@ -373,6 +373,9 @@ class MatterCodex:
     SLH_DSA_SHAKE_256s:      str = '3AAD'  # SLH-DSA-SHAKE-256s public verification key (FIPS 205)
     XWing_Seed:           str = '2AAL'  # X-Wing ML-KEM-768+X25519 private decapsulation key 32 byte seed
     XWing:                str = '3AAE'  # X-Wing ML-KEM-768+X25519 public encapsulation key 1216 bytes
+    ML_DSA_44N:           str = '3AAF'  # ML-DSA-44 non-transferable public verification key (FIPS 204)
+    ML_DSA_65N:           str = '2AAN'  # ML-DSA-65 non-transferable public verification key (FIPS 204)
+    ML_DSA_87N:           str = '1AAc'  # ML-DSA-87 non-transferable public verification key (FIPS 204)
     ML_KEM_768:           str = '2AAM'  # ML-KEM-768 public encapsulation key 1184 bytes (FIPS 203)
     TBD0S:               str = '1__-'  # Testing purposes only, fixed special values with non-empty raw lead size 0
     TBD0:                 str = '1___'  # Testing purposes only, fixed with lead size 0
@@ -728,6 +731,9 @@ class NonTransCodex:
     ECDSA_256k1N: str = '1AAA'  # ECDSA secp256k1 verification key non-transferable, basic derivation.
     Ed448N: str = '1AAC'  # Ed448 verification key non-transferable, basic derivation.
     ECDSA_256r1N: str = "1AAI"  # ECDSA secp256r1 verification key non-transferable, basic derivation.
+    ML_DSA_44N: str = '3AAF'  # ML-DSA-44 verification key non-transferable (FIPS 204)
+    ML_DSA_65N: str = '2AAN'  # ML-DSA-65 verification key non-transferable (FIPS 204)
+    ML_DSA_87N: str = '1AAc'  # ML-DSA-87 verification key non-transferable (FIPS 204)
 
     def __iter__(self):
         return iter(astuple(self))
@@ -943,6 +949,9 @@ class Matter:
         '2AAL': Sizage(hs=4, ss=0, xs=0, fs=48, ls=1),
         '3AAE': Sizage(hs=4, ss=0, xs=0, fs=1628, ls=2),
         '2AAM': Sizage(hs=4, ss=0, xs=0, fs=1584, ls=1),
+        '3AAF': Sizage(hs=4, ss=0, xs=0, fs=1756, ls=2),
+        '2AAN': Sizage(hs=4, ss=0, xs=0, fs=2608, ls=1),
+        '1AAc': Sizage(hs=4, ss=0, xs=0, fs=3460, ls=0),
         '1__-': Sizage(hs=4, ss=2, xs=0, fs=12, ls=0),
         '1___': Sizage(hs=4, ss=0, xs=0, fs=8, ls=0),
         '2__-': Sizage(hs=4, ss=2, xs=1, fs=12, ls=1),
@@ -3255,6 +3264,8 @@ class Verfer(Matter):
             self._verify = self._secp256r1
         elif self.code in [MtrDex.ECDSA_256k1N, MtrDex.ECDSA_256k1]:
             self._verify = self._secp256k1
+        elif self.code in self.MLDSA_KEYS:
+            self._verify = self._mldsa
         else:
             raise ValueError("Unsupported code = {} for verifier.".format(self.code))
 
@@ -3268,10 +3279,40 @@ class Verfer(Matter):
             sig is bytes signature
             ser is bytes serialization
         """
-        return (self._verify(sig=sig, ser=ser, key=self.raw))
+        return (self._verify(sig=sig, ser=ser, key=self.raw, code=self.code))
+
+    # ML-DSA (FIPS 204) public key classes keyed by transferable and
+    # non-transferable verifier codes
+    MLDSA_KEYS = {
+        MtrDex.ML_DSA_44: mldsa.MLDSA44PublicKey,
+        MtrDex.ML_DSA_44N: mldsa.MLDSA44PublicKey,
+        MtrDex.ML_DSA_65: mldsa.MLDSA65PublicKey,
+        MtrDex.ML_DSA_65N: mldsa.MLDSA65PublicKey,
+        MtrDex.ML_DSA_87: mldsa.MLDSA87PublicKey,
+        MtrDex.ML_DSA_87N: mldsa.MLDSA87PublicKey,
+    }
+
+    @classmethod
+    def _mldsa(cls, sig, ser, key, code, **kwa):
+        """
+        Returns True if verified False otherwise
+        Verify ML-DSA (FIPS 204) sig on ser using key with empty context string
+
+        Parameters:
+            sig is bytes signature
+            ser is bytes serialization
+            key is bytes public key
+            code is str verifier code that selects ML-DSA parameter set
+        """
+        try:
+            verkey = cls.MLDSA_KEYS[code].from_public_bytes(bytes(key))
+            verkey.verify(bytes(sig), bytes(ser))
+        except (exceptions.InvalidSignature, ValueError):
+            return False
+        return True
 
     @staticmethod
-    def _ed25519(sig, ser, key):
+    def _ed25519(sig, ser, key, **kwa):
         """
         Returns True if verified False otherwise
         Verify Ed25519 sig on ser using key
@@ -3289,7 +3330,7 @@ class Verfer(Matter):
         return True
 
     @staticmethod
-    def _secp256r1(sig, ser, key):
+    def _secp256r1(sig, ser, key, **kwa):
         """
         Returns True if verified False otherwise
         Verify secp256r1 sig on ser using key
@@ -3310,7 +3351,7 @@ class Verfer(Matter):
             return False
 
     @staticmethod
-    def _secp256k1(sig, ser, key):
+    def _secp256k1(sig, ser, key, **kwa):
         """
         Returns True if verified False otherwise
         Verify secp256k1 sig on ser using key

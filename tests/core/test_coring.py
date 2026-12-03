@@ -303,6 +303,9 @@ def test_matter_class():
         'XWing_Seed': '2AAL',
         'XWing': '3AAE',
         'ML_KEM_768': '2AAM',
+        'ML_DSA_44N': '3AAF',
+        'ML_DSA_65N': '2AAN',
+        'ML_DSA_87N': '1AAc',
         'TBD0S': '1__-',
         'TBD0': '1___',
         'TBD1S': '2__-',
@@ -465,6 +468,9 @@ def test_matter_class():
         '2AAL': 'XWing_Seed',
         '3AAE': 'XWing',
         '2AAM': 'ML_KEM_768',
+        '3AAF': 'ML_DSA_44N',
+        '2AAN': 'ML_DSA_65N',
+        '1AAc': 'ML_DSA_87N',
         '1__-': 'TBD0S',
         '1___': 'TBD0',
         '2__-': 'TBD1S',
@@ -641,6 +647,9 @@ def test_matter_class():
         '2AAL': Sizage(hs=4, ss=0, xs=0, fs=48, ls=1),
         '3AAE': Sizage(hs=4, ss=0, xs=0, fs=1628, ls=2),
         '2AAM': Sizage(hs=4, ss=0, xs=0, fs=1584, ls=1),
+        '3AAF': Sizage(hs=4, ss=0, xs=0, fs=1756, ls=2),
+        '2AAN': Sizage(hs=4, ss=0, xs=0, fs=2608, ls=1),
+        '1AAc': Sizage(hs=4, ss=0, xs=0, fs=3460, ls=0),
         '1__-': Sizage(hs=4, ss=2, xs=0, fs=12, ls=0),
         '1___': Sizage(hs=4, ss=0, xs=0, fs=8, ls=0),
         '2__-': Sizage(hs=4, ss=2, xs=1, fs=12, ls=1),
@@ -5992,6 +6001,9 @@ def test_matter_pqc_codes():
         MtrDex.SLH_DSA_SHA2_256s: (64, 2),
         MtrDex.SLH_DSA_SHAKE_256s: (64, 2),
         MtrDex.ML_KEM_768: (1184, 1),  # FIPS 203 encapsulation key
+        MtrDex.ML_DSA_44N: (1312, 2),
+        MtrDex.ML_DSA_65N: (1952, 1),
+        MtrDex.ML_DSA_87N: (2592, 0),
     }
 
     for code, (size, ls) in pqc.items():
@@ -6014,6 +6026,14 @@ def test_matter_pqc_codes():
 
         with pytest.raises(RawMaterialError):  # one byte short
             Matter(raw=raw[:-1], code=code)
+
+    # non-transferable ML-DSA verifier codes
+    for code in (MtrDex.ML_DSA_44N, MtrDex.ML_DSA_65N, MtrDex.ML_DSA_87N):
+        assert code in coring.NonTransDex
+        assert not Matter(raw=bytes(Matter._rawSize(code)), code=code).transferable
+    for code in (MtrDex.ML_DSA_44, MtrDex.ML_DSA_65, MtrDex.ML_DSA_87):
+        assert code not in coring.NonTransDex
+        assert Matter(raw=bytes(Matter._rawSize(code)), code=code).transferable
 
     """ Done Test """
 

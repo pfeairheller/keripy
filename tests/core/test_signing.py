@@ -13,6 +13,8 @@ from keri.core import (Indexer, IdrDex, )
 from keri.core import (Matter, MtrDex, Cigar, Verfer, Prefixer)
 from keri.core import (Signer, Salter, Cipher, CiXDex, Encrypter, Decrypter, )
 from keri.core import (Tiers, )
+from keri.core.indexing import Siger
+from keri.core.signing import MLDSA_SUITES
 
 
 def test_signer():
@@ -1355,8 +1357,139 @@ def test_roundtrip():
 
 
 
+def test_signer_mldsa():
+    """
+    Test Signer, Verfer, Cigar, and Siger with ML-DSA (FIPS 204) signatures
+    for parameter sets ML-DSA-44, ML-DSA-65, and ML-DSA-87
+    """
+    # seed code: (verifier code, non-trans verifier code, sig code,
+    #             big dual Siger code, big current only Siger code,
+    #             public key size, signature size)
+    suites = {
+        MtrDex.ML_DSA_44_Seed: (MtrDex.ML_DSA_44, MtrDex.ML_DSA_44N,
+                                MtrDex.ML_DSA_44_Sig, IdrDex.ML_DSA_44_Big_Sig,
+                                IdrDex.ML_DSA_44_Big_Crt_Sig, 1312, 2420),
+        MtrDex.ML_DSA_65_Seed: (MtrDex.ML_DSA_65, MtrDex.ML_DSA_65N,
+                                MtrDex.ML_DSA_65_Sig, IdrDex.ML_DSA_65_Big_Sig,
+                                IdrDex.ML_DSA_65_Big_Crt_Sig, 1952, 3309),
+        MtrDex.ML_DSA_87_Seed: (MtrDex.ML_DSA_87, MtrDex.ML_DSA_87N,
+                                MtrDex.ML_DSA_87_Sig, IdrDex.ML_DSA_87_Big_Sig,
+                                IdrDex.ML_DSA_87_Big_Crt_Sig, 2592, 4627),
+    }
+    assert set(suites) == set(MLDSA_SUITES)
+
+    ser = b'abcdefghijklmnopqrstuvwxyz0123456789'
+    other = Signer(code=MtrDex.ML_DSA_44_Seed)  # signer for cross checks
+
+    for seedCode, (verCode, verNCode, sigCode, bigCode, crtCode,
+                   pubSize, sigSize) in suites.items():
+        # random seed
+        signer = Signer(code=seedCode)
+        assert signer.code == seedCode
+        assert len(signer.raw) == Matter._rawSize(seedCode) == 32
+        assert signer.verfer.code == verCode
+        assert signer.verfer.transferable
+        assert len(signer.verfer.raw) == pubSize
+
+        # fixed seed is deterministic and reconstructs from qb64
+        seed = bytes(range(32))
+        signer = Signer(raw=seed, code=seedCode)
+        assert Signer(raw=seed, code=seedCode).verfer.qb64 == signer.verfer.qb64
+        assert Signer(qb64=signer.qb64).verfer.qb64 == signer.verfer.qb64
+        assert Signer(qb2=signer.qb2).verfer.qb64 == signer.verfer.qb64
+
+        # non-transferable verifier code
+        signerN = Signer(raw=seed, code=seedCode, transferable=False)
+        assert signerN.verfer.code == verNCode
+        assert not signerN.verfer.transferable
+        assert signerN.verfer.raw == signer.verfer.raw
+
+        # non-indexed signature Cigar
+        cigar = signer.sign(ser)
+        assert isinstance(cigar, Cigar)
+        assert cigar.code == sigCode
+        assert len(cigar.raw) == sigSize
+        assert cigar.verfer is signer.verfer
+        assert signer.verfer.verify(cigar.raw, ser)
+        assert signerN.verfer.verify(cigar.raw, ser)  # same key
+        assert not signer.verfer.verify(cigar.raw, ser + b'x')
+        bad = bytearray(cigar.raw)
+        bad[0] ^= 0x01
+        assert not signer.verfer.verify(bytes(bad), ser)
+        assert not signer.verfer.verify(cigar.raw[:-1], ser)  # malformed size
+        assert not signer.verfer.verify(b'', ser)
+        assert not other.verfer.verify(cigar.raw, ser)  # wrong key
+        assert not signer.verfer.verify(other.sign(ser).raw, ser)
+
+        # round trip Cigar and Verfer through qb64 and qb2
+        verfer = Verfer(qb64=signer.verfer.qb64)
+        assert verfer.code == verCode
+        assert verfer.verify(Cigar(qb64=cigar.qb64).raw, ser)
+        assert Verfer(qb2=signerN.verfer.qb2).verify(Cigar(qb2=cigar.qb2).raw, ser)
+
+        # indexed signature Siger both lists with ondex defaulted to index
+        siger = signer.sign(ser, index=5)
+        assert isinstance(siger, Siger)
+        assert siger.code == bigCode
+        assert siger.index == 5
+        assert siger.ondex == 5
+        assert siger.verfer is signer.verfer
+        assert signer.verfer.verify(siger.raw, ser)
+
+        # both lists with different ondex
+        siger = signer.sign(ser, index=5, ondex=7)
+        assert siger.code == bigCode
+        assert siger.index == 5
+        assert siger.ondex == 7
+
+        # current list only ondex ignored
+        siger = signer.sign(ser, index=5, only=True, ondex=7)
+        assert siger.code == crtCode
+        assert siger.index == 5
+        assert siger.ondex is None
+        assert signer.verfer.verify(siger.raw, ser)
+
+        # big index round trip
+        siger = signer.sign(ser, index=70000)
+        assert siger.code == bigCode
+        for kwa in (dict(qb64=siger.qb64), dict(qb64b=siger.qb64b),
+                    dict(qb2=siger.qb2)):
+            parsed = Siger(**kwa)
+            assert parsed.code == bigCode
+            assert parsed.index == parsed.ondex == 70000
+            assert parsed.raw == siger.raw
+            assert verfer.verify(parsed.raw, ser)
+
+        # hedged signing so repeated signatures differ but all verify
+        assert signer.sign(ser).raw != cigar.raw
+
+        # salty derivation is deterministic for same salt and path
+        salter = Salter(raw=b'0123456789abcdef')
+        signer0 = salter.signer(code=seedCode, path="01", temp=True)
+        signer1 = salter.signer(code=seedCode, path="01", temp=True)
+        signer2 = salter.signer(code=seedCode, path="02", temp=True)
+        assert signer0.code == seedCode
+        assert signer0.verfer.code == verCode
+        assert signer0.qb64 == signer1.qb64
+        assert signer0.verfer.qb64 == signer1.verfer.qb64
+        assert signer0.verfer.qb64 != signer2.verfer.qb64
+        signerN = salter.signer(code=seedCode, path="01", temp=True,
+                                transferable=False)
+        assert signerN.verfer.code == verNCode
+        assert signer0.verfer.verify(signerN.sign(ser).raw, ser)
+
+    # signatures from one parameter set do not verify with another
+    signer44 = Signer(raw=bytes(32), code=MtrDex.ML_DSA_44_Seed)
+    signer65 = Signer(raw=bytes(32), code=MtrDex.ML_DSA_65_Seed)
+    assert not signer65.verfer.verify(signer44.sign(ser).raw, ser)
+    assert not signer44.verfer.verify(signer65.sign(ser).raw, ser)
+
+    """ Done Test """
+
+
 if __name__ == "__main__":
     test_signer()
+    test_signer_mldsa()
     test_salter()
     test_gensignerswithsalter()
     test_cipher_closs()
