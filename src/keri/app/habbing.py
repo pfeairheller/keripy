@@ -17,7 +17,7 @@ from .. import help
 from .. import kering
 from .. import core
 from ..core import (coring, eventing, parsing, routing, serdering, indexing,
-                    Counter, Codens)
+                    signing, Counter, Codens)
 from ..db import dbing, basing, subing
 from ..kering import MissingSignatureError, Roles
 
@@ -2187,9 +2187,9 @@ class Hab(BaseHab):
         super(Hab, self).__init__(**kwa)
 
     def make(self, *, secrecies=None, iridx=0, code=coring.MtrDex.Blake3_256, dcode=coring.MtrDex.Blake3_256,
-             icode=coring.MtrDex.Ed25519_Seed, transferable=True, isith=None, icount=1, nsith=None, ncount=None,
-             toad=None, wits=None, delpre=None, estOnly=False, DnD=False, hidden=False, data=None, algo=None,
-             salt=None, tier=None):
+             icode=coring.MtrDex.Ed25519_Seed, ncode=None, transferable=True, isith=None, icount=1, nsith=None,
+             ncount=None, toad=None, wits=None, delpre=None, estOnly=False, DnD=False, hidden=False, data=None,
+             algo=None, salt=None, tier=None):
         """
         Finish setting up or making Hab from parameters includes inception.
         Assumes injected dependencies were already setup.
@@ -2199,6 +2199,7 @@ class Hab(BaseHab):
             iridx (int): initial rotation index after ingestion of secrecies
             code (str): prefix derivation code default Blake3
             icode (str): signing key code default Ed25519
+            ncode (str | None): next signing key code. None means same as icode
             dcode (str): next key derivation code default Blake3
             transferable (bool): True means pre is transferable (default)
                     False means pre is nontransferable
@@ -2254,6 +2255,7 @@ class Hab(BaseHab):
         else:  # use defaults
             verfers, digers = self.mgr.incept(icount=icount,
                                               icode=icode,
+                                              ncode=ncode if ncode is not None else icode,
                                               ncount=ncount,
                                               stem=stem,
                                               transferable=transferable,
@@ -2314,8 +2316,8 @@ class Hab(BaseHab):
         pp = self.ks.prms.get(self.pre)
         return pp.algo
 
-    def rotate(self, *, isith=None, nsith=None, ncount=None, toad=None, cuts=None, adds=None,
-               data=None, **kwargs):
+    def rotate(self, *, isith=None, nsith=None, ncount=None, ncode=None, toad=None,
+               cuts=None, adds=None, data=None, **kwargs):
         """
         Perform rotation operation. Register rotation in database.
         Returns: bytearrayrotation message with attached signatures.
@@ -2329,6 +2331,8 @@ class Hab(BaseHab):
                                      default is based on isith when None
             ncount (int | None): next number of signing keys
                                  default is len of prior next digs
+            ncode (str | None): next signing key seed code. None means same
+                                kind as current signing key at index 0
             toad (int | str | None): hex of witness threshold after cuts and adds
             cuts (list | None): of qb64 pre of witnesses to be removed from witness list
             adds (list | None): of qb64 pre of witnesses to be added to witness list
@@ -2345,8 +2349,13 @@ class Hab(BaseHab):
         try:
             verfers, digers = self.mgr.replay(pre=self.pre)
         except IndexError:  # old next is new current
+            if ncode is None:  # default to same kind of key as new current keys
+                pubs = self.mgr.ks.sits.get(self.pre).nxt.pubs
+                code = coring.Verfer(qb64=pubs[0]).code if pubs else kever.verfers[0].code
+                ncode = signing.seedCodeOf(code)
             verfers, digers = self.mgr.rotate(pre=self.pre,
                                               ncount=ncount,
+                                              ncode=ncode,
                                               temp=self.temp)
         return super(Hab, self).rotate(verfers=verfers, digers=digers,
                                        isith=isith,

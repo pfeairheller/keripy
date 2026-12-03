@@ -58,6 +58,28 @@ MLDSA_SUITES = {
 }
 
 
+def seedCodeOf(code):
+    """Returns signing seed code for verifier (public key) code such that
+    Signer(code=seedCodeOf(verfer.code)) creates the same kind of key pair.
+
+    Parameters:
+        code (str): verifier code transferable or non-transferable
+
+    Raises:
+        ValueError: when code is not a supported verifier code
+    """
+    if code in (MtrDex.Ed25519, MtrDex.Ed25519N):
+        return MtrDex.Ed25519_Seed
+    if code in (MtrDex.ECDSA_256r1, MtrDex.ECDSA_256r1N):
+        return MtrDex.ECDSA_256r1_Seed
+    if code in (MtrDex.ECDSA_256k1, MtrDex.ECDSA_256k1N):
+        return MtrDex.ECDSA_256k1_Seed
+    for seed, suite in MLDSA_SUITES.items():
+        if code in (suite.ver, suite.verN):
+            return seed
+    raise ValueError(f"Unsupported verifier code = {code}.")
+
+
 
 
 class Signer(Matter):
@@ -930,7 +952,8 @@ class Encrypter(Matter):
             if not code:
                 if prim.code == MtrDex.Salt_128:  # future other salt codes
                     code = MtrDex.X25519_Cipher_Salt
-                elif prim.code == MtrDex.Ed25519_Seed:  # future other seed codes
+                elif prim.code in (MtrDex.Ed25519_Seed, MtrDex.ECDSA_256r1_Seed,
+                                   MtrDex.ECDSA_256k1_Seed):  # 44 char qb64 seeds
                     code = MtrDex.X25519_Cipher_Seed
                 elif prim.code in MLDSA_SUITES:  # variable size qb64 plain text
                     code = CiXVarQB64Dex.X25519_Cipher_QB64_L0  # Matter adjusts lead

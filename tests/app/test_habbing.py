@@ -3,6 +3,8 @@
 tests.app.apping module
 
 """
+import json
+
 import pytest
 
 import os
@@ -972,6 +974,108 @@ def test_postman_endsfor():
             'witness': {
                 'BN8t3n1lxcV0SWGJIIF46fpSUqA7Mqre5KJNN3nbx3mr': {'http': 'http://127.0.0.1:8888'}}
         }
+
+
+def test_hab_mldsa():
+    """
+    Test Hab with ML-DSA keys: next keys default to inception key suite,
+    rotation keeps suite unless ncode given, and large ML-DSA signatures and
+    receipts are stored, validated, escrowed and cloned via KEL dbs.
+    """
+    from keri.core import MtrDex, Salter, Counter, Codens, serdering
+    from keri.db import dbing
+
+    code = MtrDex.ML_DSA_65_Seed
+    with habbing.openHby(name="ctl", base="test",
+                         salt=Salter(raw=b'0123456789abcdef').qb64) as ctlHby, \
+         habbing.openHby(name="val", base="test",
+                         salt=Salter(raw=b'abcdef0123456789').qb64) as valHby, \
+         basing.openDB(name="third") as db3:
+        ctl = ctlHby.makeHab(name="ctl", icode=code, isith="1", icount=1)
+        val = valHby.makeHab(name="val", icode=code, isith="1", icount=1)
+        assert ctl.kever.verfers[0].code == MtrDex.ML_DSA_65
+        # next keys default to same suite as icode
+        sit = ctl.mgr.ks.sits.get(ctl.pre)
+        assert all(pub.startswith(MtrDex.ML_DSA_65) for pub in sit.nxt.pubs)
+
+        ctl.rotate()
+        assert ctl.kever.sn == 1
+        assert ctl.kever.verfers[0].code == MtrDex.ML_DSA_65  # ncode defaulted
+        ctl.interact()
+        assert ctl.kever.sn == 2
+
+        # validator accepts KEL with big sigs
+        kvy = eventing.Kevery(db=valHby.db, lax=False, local=False)
+        parsing.Parser().parse(ims=bytearray(ctl.replay()), kvy=kvy, local=False)
+        kever = valHby.db.kevers[ctl.pre]
+        assert kever.sn == 2
+        dgkey = dbing.dgKey(ctl.pre, kever.serder.said)
+        sigs = valHby.db.getSigs(dgkey)
+        assert len(sigs) == 1
+        assert len(bytes(sigs[0])) > basing.MaxDupValSize
+        assert bytes(valHby.db.getVals(valHby.db.sigs, dgkey)[0]).startswith(basing.BigRefMark)
+
+        # ML-DSA validator receipt stored in controller vrcs
+        rct = val.receipt(serder=kever.serder)
+        ckvy = eventing.Kevery(db=ctlHby.db, lax=False, local=False)
+        parsing.Parser().parse(ims=bytearray(val.replay()), kvy=ckvy, local=False)
+        parsing.Parser().parse(ims=bytearray(rct), kvy=ckvy, local=False)
+        vrcs = ctlHby.db.getVrcs(dgkey)
+        assert len(vrcs) == 1
+        assert len(bytes(vrcs[0])) > basing.MaxDupValSize
+
+        # clone replays into fresh db
+        clone = bytearray()
+        for msg in valHby.db.clonePreIter(pre=ctl.pre):
+            clone.extend(msg)
+        kvy3 = eventing.Kevery(db=db3, lax=False, local=False)
+        parsing.Parser().parse(ims=clone, kvy=kvy3, local=False)
+        assert kvy3.kevers[ctl.pre].sn == 2
+
+        # explicit ncode switches next key suite
+        ctl.rotate(ncode=MtrDex.Ed25519_Seed)
+        assert ctl.kever.verfers[0].code == MtrDex.ML_DSA_65
+        ctl.rotate()
+        assert ctl.kever.verfers[0].code == MtrDex.Ed25519
+        ctl.rotate()  # default follows suite of incoming (prior next) keys
+        assert ctl.kever.verfers[0].code == MtrDex.Ed25519
+
+        # explicit ncode at inception
+        mix = ctlHby.makeHab(name="mix", icode=code, ncode=MtrDex.Ed25519_Seed)
+        assert mix.kever.verfers[0].code == MtrDex.ML_DSA_65
+        mix.rotate()
+        assert mix.kever.verfers[0].code == MtrDex.Ed25519
+
+    # multisig partial signature escrow with big sigs
+    code = MtrDex.ML_DSA_44_Seed
+    with habbing.openHby(name="ctl", base="test",
+                         salt=Salter(raw=b'0123456789abcdef').qb64) as ctlHby, \
+         basing.openDB(name="fourth") as db4:
+        ctl = ctlHby.makeHab(name="ctl", icode=code, icount=2, isith="2",
+                             ncount=2, nsith="2")
+        assert [v.code for v in ctl.kever.verfers] == [MtrDex.ML_DSA_44] * 2
+        icp = ctlHby.db.getEvt(dbing.dgKey(ctl.pre, ctlHby.db.getKeLast(dbing.snKey(ctl.pre, 0))))
+        serder = serdering.SerderKERI(raw=bytes(icp))
+        sigers = ctl.mgr.sign(ser=serder.raw, verfers=serder.verfers)
+        kvy4 = eventing.Kevery(db=db4, lax=False, local=False)
+        dk = dbing.dgKey(ctl.pre, serder.said)
+        for i, siger in enumerate(sigers):
+            msg = bytearray(serder.raw)
+            msg.extend(Counter(Codens.ControllerIdxSigs, count=1,
+                               gvrsn=kering.Vrsn_1_0).qb64b)
+            msg.extend(siger.qb64b)
+            parsing.Parser().parse(ims=msg, kvy=kvy4, local=False)
+            kvy4.processEscrows()
+            if i == 0:
+                assert ctl.pre not in kvy4.kevers
+                assert db4.cntSigs(dk) == 1
+        assert ctl.pre in kvy4.kevers
+        assert db4.cntSigs(dk) == 2
+        sigs = db4.getSigs(dk)
+        assert db4.delSigs(dk, sigs[0])
+        assert db4.cntSigs(dk) == 1
+
+    """End Test"""
 
 
 if __name__ == "__main__":

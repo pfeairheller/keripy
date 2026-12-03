@@ -1544,6 +1544,41 @@ def test_encrypt_decrypt_mldsa_seed():
     """ Done Test """
 
 
+def test_seed_code_of_and_ecdsa_encrypt():
+    """
+    Test seedCodeOf maps verifier codes to seed codes and Encrypter supports
+    ECDSA seeds.
+    """
+    from keri.core.signing import seedCodeOf
+
+    assert seedCodeOf(MtrDex.Ed25519) == MtrDex.Ed25519_Seed
+    assert seedCodeOf(MtrDex.Ed25519N) == MtrDex.Ed25519_Seed
+    assert seedCodeOf(MtrDex.ECDSA_256r1) == MtrDex.ECDSA_256r1_Seed
+    assert seedCodeOf(MtrDex.ECDSA_256r1N) == MtrDex.ECDSA_256r1_Seed
+    assert seedCodeOf(MtrDex.ECDSA_256k1) == MtrDex.ECDSA_256k1_Seed
+    assert seedCodeOf(MtrDex.ECDSA_256k1N) == MtrDex.ECDSA_256k1_Seed
+    for seed, suite in MLDSA_SUITES.items():
+        assert seedCodeOf(suite.ver) == seed
+        assert seedCodeOf(suite.verN) == seed
+    with pytest.raises(ValueError):
+        seedCodeOf(MtrDex.Blake3_256)
+
+    cryptseed = b'h,#|\x8ap"\x12\xc43t2\xa6\xe1\x18\x19\xf0f2,y\xc4\xc21@\xf5@\x15.\xa2\x1a\xcf'
+    cryptsigner = Signer(raw=cryptseed, code=MtrDex.Ed25519_Seed, transferable=True)
+    encrypter = Encrypter(verkey=cryptsigner.verfer.qb64)
+    decrypter = Decrypter(seed=cryptsigner.qb64)
+    for code in (MtrDex.ECDSA_256r1_Seed, MtrDex.ECDSA_256k1_Seed):
+        for transferable in (True, False):
+            signer = Signer(code=code, transferable=transferable)
+            cipher = encrypter.encrypt(prim=signer)
+            assert cipher.code == MtrDex.X25519_Cipher_Seed
+            plain = decrypter.decrypt(cipher=cipher, transferable=transferable)
+            assert plain.qb64 == signer.qb64
+            assert plain.verfer.qb64 == signer.verfer.qb64
+
+    """Done Test"""
+
+
 if __name__ == "__main__":
     test_signer()
     test_signer_mldsa()

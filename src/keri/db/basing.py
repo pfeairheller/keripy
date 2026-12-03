@@ -48,6 +48,16 @@ from ..help import helping
 logger = help.ogler.getLogger()
 
 
+# Max size in bytes of a dup value stored verbatim in the dupsort signature
+# databases (.sigs .wigs .rcts .ures .vrcs .vres). LMDB limits dupsort values
+# to its max key size (511 bytes) less 33 bytes of proem for IoDup databases.
+# Larger values, such as those with ML-DSA signatures, are stored once in
+# .bigs keyed by their Blake3-256 digest and the dup value is BigRefMark + digest.
+# This is a fixed rule. Changing it would change dup values of existing entries.
+MaxDupValSize = 400
+BigRefMark = b'#'  # not a Base64 char so never starts a stored CESR value
+
+
 MIGRATIONS = [
     ("0.6.8", ["hab_data_rename"]),
     ("1.0.0", ["add_key_and_reg_state_schemas"]),
@@ -1016,6 +1026,8 @@ class Baser(dbing.LMDBer):
         self.ures = self.env.open_db(key=b'ures.', dupsort=True)
         self.vrcs = self.env.open_db(key=b'vrcs.', dupsort=True)
         self.vres = self.env.open_db(key=b'vres.', dupsort=True)
+        # overflow values too big for dupsort sig dbs above keyed by digest
+        self.bigs = self.env.open_db(key=b'bigs.')
         self.pses = self.env.open_db(key=b'pses.', dupsort=True)
         self.pwes = self.env.open_db(key=b'pwes.', dupsort=True)
         self.pdes = subing.OnIoDupSuber(db=self, subkey='pdes.')
@@ -2156,6 +2168,52 @@ class Baser(dbing.LMDBer):
         """
         return self.delVal(self.aess, key)
 
+    @staticmethod
+    def _bigRef(val):
+        """Returns dup value as stored in a dupsort signature db for val
+        without side effects. Either val itself when it fits or BigRefMark +
+        Blake3-256 digest qb64b of val when len(val) > MaxDupValSize.
+
+        Parameters:
+            val (bytes | bytearray | memoryview | str): full value
+        """
+        if hasattr(val, "encode"):
+            val = val.encode("utf-8")
+        val = bytes(val)
+        if len(val) <= MaxDupValSize:
+            return val
+        return BigRefMark + coring.Diger(ser=val,
+                                         code=coring.MtrDex.Blake3_256).qb64b
+
+    def _bigIn(self, val):
+        """Returns dup value to store in a dupsort signature db for val and,
+        when val is too big, first stores val in .bigs keyed by its digest.
+        Writes .bigs before the reference so a reference never dangles.
+
+        Parameters:
+            val (bytes | bytearray | memoryview | str): full value
+        """
+        ref = self._bigRef(val)
+        if ref[:1] == BigRefMark:
+            if hasattr(val, "encode"):
+                val = val.encode("utf-8")
+            self.putVal(self.bigs, ref[1:], bytes(val))  # idempotent no overwrite
+        return ref
+
+    def _bigOut(self, val):
+        """Returns full value for dup value val read from a dupsort signature
+        db by dereferencing BigRefMark references from .bigs.
+
+        Raises:
+            kering.DatabaseError: when referenced value is missing from .bigs
+        """
+        if val is None or val[:1] != BigRefMark:
+            return val
+        full = self.getVal(self.bigs, bytes(val[1:]))
+        if full is None:
+            raise kering.DatabaseError(f"Missing big value for reference {bytes(val)}.")
+        return bytes(full)
+
     def getSigs(self, key):
         """
         Use dgKey()
@@ -2163,7 +2221,7 @@ class Baser(dbing.LMDBer):
         Returns empty list if no entry at key
         Duplicates are retrieved in lexocographic order not insertion order.
         """
-        return self.getVals(self.sigs, key)
+        return [self._bigOut(val) for val in self.getVals(self.sigs, key)]
 
     def getSigsIter(self, key):
         """
@@ -2172,7 +2230,7 @@ class Baser(dbing.LMDBer):
         Raises StopIteration Error when empty
         Duplicates are retrieved in lexocographic order not insertion order.
         """
-        return self.getValsIter(self.sigs, key)
+        return (self._bigOut(val) for val in self.getValsIter(self.sigs, key))
 
     def putSigs(self, key, vals):
         """
@@ -2183,7 +2241,7 @@ class Baser(dbing.LMDBer):
         Apparently always returns True (is this how .put works with dupsort=True)
         Duplicates are inserted in lexocographic order not insertion order.
         """
-        return self.putVals(self.sigs, key, vals)
+        return self.putVals(self.sigs, key, [self._bigIn(val) for val in vals])
 
     def addSig(self, key, val):
         """
@@ -2193,7 +2251,7 @@ class Baser(dbing.LMDBer):
         Returns True if written else False if dup val already exists
         Duplicates are inserted in lexocographic order not insertion order.
         """
-        return self.addVal(self.sigs, key, val)
+        return self.addVal(self.sigs, key, self._bigIn(val))
 
     def cntSigs(self, key):
         """
@@ -2209,7 +2267,7 @@ class Baser(dbing.LMDBer):
         Deletes all values at key if val = b'' else deletes dup val = val.
         Returns True If key exists in database (or key, val if val not b'') Else False
         """
-        return self.delVals(self.sigs, key, val)
+        return self.delVals(self.sigs, key, self._bigRef(val) if val else val)
 
     def getWigs(self, key):
         """
@@ -2218,7 +2276,7 @@ class Baser(dbing.LMDBer):
         Returns empty list if no entry at key
         Duplicates are retrieved in lexocographic order not insertion order.
         """
-        return self.getVals(self.wigs, key)
+        return [self._bigOut(val) for val in self.getVals(self.wigs, key)]
 
     def getWigsIter(self, key):
         """
@@ -2227,7 +2285,7 @@ class Baser(dbing.LMDBer):
         Raises StopIteration Error when empty
         Duplicates are retrieved in lexocographic order not insertion order.
         """
-        return self.getValsIter(self.wigs, key)
+        return (self._bigOut(val) for val in self.getValsIter(self.wigs, key))
 
     def putWigs(self, key, vals):
         """
@@ -2238,7 +2296,7 @@ class Baser(dbing.LMDBer):
         Apparently always returns True (is this how .put works with dupsort=True)
         Duplicates are inserted in lexocographic order not insertion order.
         """
-        return self.putVals(self.wigs, key, vals)
+        return self.putVals(self.wigs, key, [self._bigIn(val) for val in vals])
 
     def addWig(self, key, val):
         """
@@ -2248,7 +2306,7 @@ class Baser(dbing.LMDBer):
         Returns True if written else False if dup val already exists
         Duplicates are inserted in lexocographic order not insertion order.
         """
-        return self.addVal(self.wigs, key, val)
+        return self.addVal(self.wigs, key, self._bigIn(val))
 
     def cntWigs(self, key):
         """
@@ -2264,7 +2322,7 @@ class Baser(dbing.LMDBer):
         Deletes all values at key if val = b'' else deletes dup val = val.
         Returns True If key exists in database (or key, val if val not b'') Else False
         """
-        return self.delVals(self.wigs, key, val)
+        return self.delVals(self.wigs, key, self._bigRef(val) if val else val)
 
     def putRcts(self, key, vals):
         """
@@ -2276,7 +2334,7 @@ class Baser(dbing.LMDBer):
         Apparently always returns True (is this how .put works with dupsort=True)
         Duplicates are inserted in lexocographic order not insertion order.
         """
-        return self.putVals(self.rcts, key, vals)
+        return self.putVals(self.rcts, key, [self._bigIn(val) for val in vals])
 
     def addRct(self, key, val):
         """
@@ -2287,7 +2345,7 @@ class Baser(dbing.LMDBer):
         Returns True if written else False if dup val already exists
         Duplicates are inserted in lexocographic order not insertion order.
         """
-        return self.addVal(self.rcts, key, val)
+        return self.addVal(self.rcts, key, self._bigIn(val))
 
     def getRcts(self, key):
         """
@@ -2297,7 +2355,7 @@ class Baser(dbing.LMDBer):
         Returns empty list if no entry at key
         Duplicates are retrieved in lexocographic order not insertion order.
         """
-        return self.getVals(self.rcts, key)
+        return [self._bigOut(val) for val in self.getVals(self.rcts, key)]
 
     def getRctsIter(self, key):
         """
@@ -2307,7 +2365,7 @@ class Baser(dbing.LMDBer):
         Raises StopIteration Error when empty
         Duplicates are retrieved in lexocographic order not insertion order.
         """
-        return self.getValsIter(self.rcts, key)
+        return (self._bigOut(val) for val in self.getValsIter(self.rcts, key))
 
     def cntRcts(self, key):
         """
@@ -2324,7 +2382,7 @@ class Baser(dbing.LMDBer):
         Deletes all values at key if val = b'' else deletes dup val = val.
         Returns True If key exists in database (or key, val if val not b'') Else False
         """
-        return self.delVals(self.rcts, key, val)
+        return self.delVals(self.rcts, key, self._bigRef(val) if val else val)
 
     def putUres(self, key, vals):
         """
@@ -2335,7 +2393,7 @@ class Baser(dbing.LMDBer):
         Returns True If at least one of vals is added as dup, False otherwise
         Duplicates are inserted in insertion order.
         """
-        return self.putIoDupVals(self.ures, key, vals)
+        return self.putIoDupVals(self.ures, key, [self._bigIn(val) for val in vals])
 
     def addUre(self, key, val):
         """
@@ -2346,7 +2404,7 @@ class Baser(dbing.LMDBer):
         Returns True If at least one of vals is added as dup, False otherwise
         Duplicates are inserted in insertion order.
         """
-        return self.addIoDupVal(self.ures, key, val)
+        return self.addIoDupVal(self.ures, key, self._bigIn(val))
 
     def getUres(self, key):
         """
@@ -2356,7 +2414,7 @@ class Baser(dbing.LMDBer):
         Returns empty list if no entry at key
         Duplicates are retrieved in insertion order.
         """
-        return self.getIoDupVals(self.ures, key)
+        return [self._bigOut(val) for val in self.getIoDupVals(self.ures, key)]
 
     def getUresIter(self, key):
         """
@@ -2366,7 +2424,7 @@ class Baser(dbing.LMDBer):
         Raises StopIteration Error when empty
         Duplicates are retrieved in insertion order.
         """
-        return self.getIoDupValsIter(self.ures, key)
+        return (self._bigOut(val) for val in self.getIoDupValsIter(self.ures, key))
 
     def getUreLast(self, key):
         """
@@ -2376,7 +2434,7 @@ class Baser(dbing.LMDBer):
         Returns None if no entry at key
         Duplicates are retrieved in insertion order.
         """
-        return self.getIoDupValLast(self.ures, key)
+        return self._bigOut(self.getIoDupValLast(self.ures, key))
 
 
     def getUreItemIter(self, key=b''):
@@ -2391,7 +2449,7 @@ class Baser(dbing.LMDBer):
         Raises StopIteration Error when empty
         Duplicates are retrieved in insertion order.
         """
-        return self.getTopIoDupItemIter(self.ures, key)
+        return ((top, self._bigOut(val)) for top, val in self.getTopIoDupItemIter(self.ures, key))
         #return self.getIoDupItemsNextIter(self.ures, key, skip)
 
     def cntUres(self, key):
@@ -2420,7 +2478,7 @@ class Baser(dbing.LMDBer):
             key is bytes of key within sub db's keyspace
             val is dup val (does not include insertion ordering proem)
         """
-        return self.delIoDupVal(self.ures, key, val)
+        return self.delIoDupVal(self.ures, key, self._bigRef(val))
 
     def putVrcs(self, key, vals):
         """
@@ -2432,7 +2490,7 @@ class Baser(dbing.LMDBer):
         Apparently always returns True (is this how .put works with dupsort=True)
         Duplicates are inserted in lexocographic order not insertion order.
         """
-        return self.putVals(self.vrcs, key, vals)
+        return self.putVals(self.vrcs, key, [self._bigIn(val) for val in vals])
 
     def addVrc(self, key, val):
         """
@@ -2443,7 +2501,7 @@ class Baser(dbing.LMDBer):
         Returns True if written else False if dup val already exists
         Duplicates are inserted in lexocographic order not insertion order.
         """
-        return self.addVal(self.vrcs, key, val)
+        return self.addVal(self.vrcs, key, self._bigIn(val))
 
     def getVrcs(self, key):
         """
@@ -2453,7 +2511,7 @@ class Baser(dbing.LMDBer):
         Returns empty list if no entry at key
         Duplicates are retrieved in lexocographic order not insertion order.
         """
-        return self.getVals(self.vrcs, key)
+        return [self._bigOut(val) for val in self.getVals(self.vrcs, key)]
 
     def getVrcsIter(self, key):
         """
@@ -2463,7 +2521,7 @@ class Baser(dbing.LMDBer):
         Raises StopIteration Error when empty
         Duplicates are retrieved in lexocographic order not insertion order.
         """
-        return self.getValsIter(self.vrcs, key)
+        return (self._bigOut(val) for val in self.getValsIter(self.vrcs, key))
 
     def cntVrcs(self, key):
         """
@@ -2479,7 +2537,7 @@ class Baser(dbing.LMDBer):
         Deletes all values at key if val = b'' else deletes dup val = val.
         Returns True If key exists in database (or key, val if val not b'') Else False
         """
-        return self.delVals(self.vrcs, key, val)
+        return self.delVals(self.vrcs, key, self._bigRef(val) if val else val)
 
     def putVres(self, key, vals):
         """
@@ -2490,7 +2548,7 @@ class Baser(dbing.LMDBer):
         Returns True If at least one of vals is added as dup, False otherwise
         Duplicates are inserted in insertion order.
         """
-        return self.putIoDupVals(self.vres, key, vals)
+        return self.putIoDupVals(self.vres, key, [self._bigIn(val) for val in vals])
 
     def addVre(self, key, val):
         """
@@ -2501,7 +2559,7 @@ class Baser(dbing.LMDBer):
         Returns True If at least one of vals is added as dup, False otherwise
         Duplicates are inserted in insertion order.
         """
-        return self.addIoDupVal(self.vres, key, val)
+        return self.addIoDupVal(self.vres, key, self._bigIn(val))
 
     def getVres(self, key):
         """
@@ -2511,7 +2569,7 @@ class Baser(dbing.LMDBer):
         Returns empty list if no entry at key
         Duplicates are retrieved in insertion order.
         """
-        return self.getIoDupVals(self.vres, key)
+        return [self._bigOut(val) for val in self.getIoDupVals(self.vres, key)]
 
     def getVresIter(self, key):
         """
@@ -2521,7 +2579,7 @@ class Baser(dbing.LMDBer):
         Raises StopIteration Error when empty
         Duplicates are retrieved in insertion order.
         """
-        return self.getIoDupValsIter(self.vres, key)
+        return (self._bigOut(val) for val in self.getIoDupValsIter(self.vres, key))
 
     def getVreLast(self, key):
         """
@@ -2531,7 +2589,7 @@ class Baser(dbing.LMDBer):
         Returns None if no entry at key
         Duplicates are retrieved in insertion order.
         """
-        return self.getIoDupValLast(self.vres, key)
+        return self._bigOut(self.getIoDupValLast(self.vres, key))
 
     def getVreItemIter(self, key=b''):
         """
@@ -2545,7 +2603,7 @@ class Baser(dbing.LMDBer):
         Raises StopIteration Error when empty
         Duplicates are retrieved in insertion order.
         """
-        return self.getTopIoDupItemIter(self.vres, key)
+        return ((top, self._bigOut(val)) for top, val in self.getTopIoDupItemIter(self.vres, key))
         #return self.getIoDupItemsNextIter(self.vres, key, skip)
 
     def cntVres(self, key):
@@ -2574,7 +2632,7 @@ class Baser(dbing.LMDBer):
             key is bytes of key within sub db's keyspace
             val is dup val (does not include insertion ordering proem)
         """
-        return self.delIoDupVal(self.vres, key, val)
+        return self.delIoDupVal(self.vres, key, self._bigRef(val))
 
     def putKes(self, key, vals):
         """

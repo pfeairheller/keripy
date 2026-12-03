@@ -1913,6 +1913,90 @@ def test_clear_escrows():
         assert db.epsd.cntAll() == 0
         assert db.dpub.cntAll() == 0
 
+def test_baser_big_dup_values():
+    """
+    Test dupsort signature databases store values larger than LMDB dupsort
+    value limit, such as ML-DSA signatures, in .bigs by digest reference while
+    small values are stored verbatim as before.
+    """
+    from keri import kering
+    from keri.core import MtrDex, Signer
+
+    assert basing.MaxDupValSize == 400
+    assert basing.BigRefMark == b'#'
+
+    ser = b'abcdefghijklmnopqrstuvwxyz0123456789'
+    signer = Signer(raw=bytes(32), code=MtrDex.ML_DSA_44_Seed)
+    big0 = signer.sign(ser, index=0).qb64b
+    big1 = signer.sign(ser, index=1).qb64b
+    small = Signer(raw=bytes(32), code=MtrDex.Ed25519_Seed).sign(ser, index=2).qb64b
+    assert len(big0) > basing.MaxDupValSize
+    assert len(small) <= basing.MaxDupValSize
+
+    with openDB() as db:
+        # verbatim and reference forms
+        assert db._bigRef(small) == small
+        ref0 = db._bigRef(big0)
+        assert ref0 == b'#' + coring.Diger(ser=big0).qb64b
+        assert db._bigRef(big0.decode()) == ref0
+        assert db._bigRef(memoryview(big0)) == ref0
+
+        key = dgKey(b'EpreAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+                    b'EdigAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA')
+
+        # non IoDup dupsort dbs with put get iter cnt add del
+        for put, get, it, add, cnt, dl, sdb in (
+                (db.putSigs, db.getSigs, db.getSigsIter, db.addSig, db.cntSigs, db.delSigs, db.sigs),
+                (db.putWigs, db.getWigs, db.getWigsIter, db.addWig, db.cntWigs, db.delWigs, db.wigs),
+                (db.putRcts, db.getRcts, db.getRctsIter, db.addRct, db.cntRcts, db.delRcts, db.rcts),
+                (db.putVrcs, db.getVrcs, db.getVrcsIter, db.addVrc, db.cntVrcs, db.delVrcs, db.vrcs)):
+            assert put(key, [big0, small])
+            assert not add(key, big0)  # dup not added
+            assert add(key, big1)
+            assert cnt(key) == 3
+            vals = [bytes(val) for val in get(key)]
+            assert set(vals) == {big0, big1, small}
+            assert set(bytes(val) for val in it(key)) == {big0, big1, small}
+            # raw dup values hold references for big and small verbatim
+            raws = set(bytes(val) for val in db.getVals(sdb, key))
+            assert raws == {db._bigRef(big0), db._bigRef(big1), small}
+            assert dl(key, big0)
+            assert cnt(key) == 2
+            assert set(bytes(val) for val in get(key)) == {big1, small}
+            assert dl(key)
+            assert cnt(key) == 0
+            assert get(key) == []
+
+        # IoDup dbs preserve insertion order
+        for put, add, get, it, last, items, cnt, dl, dlAll in (
+                (db.putUres, db.addUre, db.getUres, db.getUresIter, db.getUreLast,
+                 db.getUreItemIter, db.cntUres, db.delUre, db.delUres),
+                (db.putVres, db.addVre, db.getVres, db.getVresIter, db.getVreLast,
+                 db.getVreItemIter, db.cntVres, db.delVre, db.delVres)):
+            assert put(key, [small, big0])
+            assert not add(key, big0)
+            assert add(key, big1)
+            assert [bytes(val) for val in get(key)] == [small, big0, big1]
+            assert [bytes(val) for val in it(key)] == [small, big0, big1]
+            assert bytes(last(key)) == big1
+            assert [bytes(val) for _, val in items(key)] == [small, big0, big1]
+            assert cnt(key) == 3
+            assert dl(key, big0)
+            assert [bytes(val) for val in get(key)] == [small, big1]
+            assert dlAll(key)
+            assert last(key) is None
+
+        # big values stored once by digest in .bigs
+        assert bytes(db.getVal(db.bigs, ref0[1:])) == big0
+
+        # dangling reference raises
+        db.putVals(db.sigs, key, [b'#' + coring.Diger(ser=b'missing').qb64b])
+        with pytest.raises(kering.DatabaseError):
+            db.getSigs(key)
+
+    """ Done Test """
+
+
 if __name__ == "__main__":
     test_baser()
     test_clean_baser()

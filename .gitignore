@@ -140,6 +140,7 @@ config/
 
 # keripy virtualenv
 keripy/
+keri/
 
 # ctags
 .tags
