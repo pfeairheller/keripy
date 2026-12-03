@@ -49,6 +49,24 @@ def test_indexer_class():
         'ECDSA_256r1_Big_Crt_Sig': '2F',
         'Ed448_Big_Sig': '3A',
         'Ed448_Big_Crt_Sig': '3B',
+        'ML_DSA_65_Big_Sig': '3C',
+        'ML_DSA_65_Big_Crt_Sig': '3D',
+        'SLH_DSA_SHA2_192s_Big_Sig': '3E',
+        'SLH_DSA_SHA2_192s_Big_Crt_Sig': '3F',
+        'SLH_DSA_SHAKE_192s_Big_Sig': '3G',
+        'SLH_DSA_SHAKE_192s_Big_Crt_Sig': '3H',
+        'ML_DSA_44_Big_Sig': '8A',
+        'ML_DSA_44_Big_Crt_Sig': '8B',
+        'SLH_DSA_SHA2_128s_Big_Sig': '8C',
+        'SLH_DSA_SHA2_128s_Big_Crt_Sig': '8D',
+        'SLH_DSA_SHAKE_128s_Big_Sig': '8E',
+        'SLH_DSA_SHAKE_128s_Big_Crt_Sig': '8F',
+        'SLH_DSA_SHA2_256s_Big_Sig': '8G',
+        'SLH_DSA_SHA2_256s_Big_Crt_Sig': '8H',
+        'SLH_DSA_SHAKE_256s_Big_Sig': '8I',
+        'SLH_DSA_SHAKE_256s_Big_Crt_Sig': '8J',
+        'ML_DSA_87_Big_Sig': '9A',
+        'ML_DSA_87_Big_Crt_Sig': '9B',
         'TBD0': '0z',
         'TBD1': '1z',
         'TBD4': '4z',
@@ -72,6 +90,24 @@ def test_indexer_class():
         '2F': 'ECDSA_256r1_Big_Crt_Sig',
         '3A': 'Ed448_Big_Sig',
         '3B': 'Ed448_Big_Crt_Sig',
+        '3C': 'ML_DSA_65_Big_Sig',
+        '3D': 'ML_DSA_65_Big_Crt_Sig',
+        '3E': 'SLH_DSA_SHA2_192s_Big_Sig',
+        '3F': 'SLH_DSA_SHA2_192s_Big_Crt_Sig',
+        '3G': 'SLH_DSA_SHAKE_192s_Big_Sig',
+        '3H': 'SLH_DSA_SHAKE_192s_Big_Crt_Sig',
+        '8A': 'ML_DSA_44_Big_Sig',
+        '8B': 'ML_DSA_44_Big_Crt_Sig',
+        '8C': 'SLH_DSA_SHA2_128s_Big_Sig',
+        '8D': 'SLH_DSA_SHA2_128s_Big_Crt_Sig',
+        '8E': 'SLH_DSA_SHAKE_128s_Big_Sig',
+        '8F': 'SLH_DSA_SHAKE_128s_Big_Crt_Sig',
+        '8G': 'SLH_DSA_SHA2_256s_Big_Sig',
+        '8H': 'SLH_DSA_SHA2_256s_Big_Crt_Sig',
+        '8I': 'SLH_DSA_SHAKE_256s_Big_Sig',
+        '8J': 'SLH_DSA_SHAKE_256s_Big_Crt_Sig',
+        '9A': 'ML_DSA_87_Big_Sig',
+        '9B': 'ML_DSA_87_Big_Crt_Sig',
         '0z': 'TBD0',
         '1z': 'TBD1',
         '4z': 'TBD4'
@@ -115,6 +151,24 @@ def test_indexer_class():
         'ECDSA_256r1_Big_Crt_Sig': '2F',
         'Ed448_Big_Sig': '3A',
         'Ed448_Big_Crt_Sig': '3B',
+        'ML_DSA_65_Big_Sig': '3C',
+        'ML_DSA_65_Big_Crt_Sig': '3D',
+        'SLH_DSA_SHA2_192s_Big_Sig': '3E',
+        'SLH_DSA_SHA2_192s_Big_Crt_Sig': '3F',
+        'SLH_DSA_SHAKE_192s_Big_Sig': '3G',
+        'SLH_DSA_SHAKE_192s_Big_Crt_Sig': '3H',
+        'ML_DSA_44_Big_Sig': '8A',
+        'ML_DSA_44_Big_Crt_Sig': '8B',
+        'SLH_DSA_SHA2_128s_Big_Sig': '8C',
+        'SLH_DSA_SHA2_128s_Big_Crt_Sig': '8D',
+        'SLH_DSA_SHAKE_128s_Big_Sig': '8E',
+        'SLH_DSA_SHAKE_128s_Big_Crt_Sig': '8F',
+        'SLH_DSA_SHA2_256s_Big_Sig': '8G',
+        'SLH_DSA_SHA2_256s_Big_Crt_Sig': '8H',
+        'SLH_DSA_SHAKE_256s_Big_Sig': '8I',
+        'SLH_DSA_SHAKE_256s_Big_Crt_Sig': '8J',
+        'ML_DSA_87_Big_Sig': '9A',
+        'ML_DSA_87_Big_Crt_Sig': '9B',
     }
 
     assert IdxSigDex.Ed25519_Sig == 'A'
@@ -144,6 +198,15 @@ def test_indexer_class():
         'ECDSA_256k1_Big_Crt_Sig': '2D',
         'ECDSA_256r1_Big_Crt_Sig': '2F',
         'Ed448_Big_Crt_Sig': '3B',
+        'ML_DSA_65_Big_Crt_Sig': '3D',
+        'SLH_DSA_SHA2_192s_Big_Crt_Sig': '3F',
+        'SLH_DSA_SHAKE_192s_Big_Crt_Sig': '3H',
+        'ML_DSA_44_Big_Crt_Sig': '8B',
+        'SLH_DSA_SHA2_128s_Big_Crt_Sig': '8D',
+        'SLH_DSA_SHAKE_128s_Big_Crt_Sig': '8F',
+        'SLH_DSA_SHA2_256s_Big_Crt_Sig': '8H',
+        'SLH_DSA_SHAKE_256s_Big_Crt_Sig': '8J',
+        'ML_DSA_87_Big_Crt_Sig': '9B',
     }
 
     assert IdxCrtSigDex.Ed25519_Crt_Sig == 'B'
@@ -165,6 +228,15 @@ def test_indexer_class():
         'ECDSA_256k1_Big_Sig': '2C',
         'ECDSA_256r1_Big_Sig': '2E',
         'Ed448_Big_Sig': '3A',
+        'ML_DSA_65_Big_Sig': '3C',
+        'SLH_DSA_SHA2_192s_Big_Sig': '3E',
+        'SLH_DSA_SHAKE_192s_Big_Sig': '3G',
+        'ML_DSA_44_Big_Sig': '8A',
+        'SLH_DSA_SHA2_128s_Big_Sig': '8C',
+        'SLH_DSA_SHAKE_128s_Big_Sig': '8E',
+        'SLH_DSA_SHA2_256s_Big_Sig': '8G',
+        'SLH_DSA_SHAKE_256s_Big_Sig': '8I',
+        'ML_DSA_87_Big_Sig': '9A',
     }
 
     assert IdxBthSigDex.Ed25519_Sig == 'A'
@@ -185,7 +257,7 @@ def test_indexer_class():
         'a': 1, 'b': 1, 'c': 1, 'd': 1, 'e': 1, 'f': 1, 'g': 1, 'h': 1, 'i': 1,
         'j': 1, 'k': 1, 'l': 1, 'm': 1, 'n': 1, 'o': 1, 'p': 1, 'q': 1, 'r': 1,
         's': 1, 't': 1, 'u': 1, 'v': 1, 'w': 1, 'x': 1, 'y': 1, 'z': 1,
-        '0': 2, '1': 2, '2': 2, '3': 2, '4': 2,
+        '0': 2, '1': 2, '2': 2, '3': 2, '4': 2, '8': 2, '9': 2,
     }
 
     # Codes table with sizes of code (hard) and full primitive material
@@ -206,6 +278,24 @@ def test_indexer_class():
         '2F': Xizage(hs=2, ss=4, os=2, fs=92, ls=0),
         '3A': Xizage(hs=2, ss=6, os=3, fs=160, ls=0),
         '3B': Xizage(hs=2, ss=6, os=3, fs=160, ls=0),
+        '3C': Xizage(hs=2, ss=6, os=3, fs=4420, ls=0),
+        '3D': Xizage(hs=2, ss=6, os=3, fs=4420, ls=0),
+        '3E': Xizage(hs=2, ss=6, os=3, fs=21640, ls=0),
+        '3F': Xizage(hs=2, ss=6, os=3, fs=21640, ls=0),
+        '3G': Xizage(hs=2, ss=6, os=3, fs=21640, ls=0),
+        '3H': Xizage(hs=2, ss=6, os=3, fs=21640, ls=0),
+        '8A': Xizage(hs=2, ss=6, os=3, fs=3236, ls=1),
+        '8B': Xizage(hs=2, ss=6, os=3, fs=3236, ls=1),
+        '8C': Xizage(hs=2, ss=6, os=3, fs=10484, ls=1),
+        '8D': Xizage(hs=2, ss=6, os=3, fs=10484, ls=1),
+        '8E': Xizage(hs=2, ss=6, os=3, fs=10484, ls=1),
+        '8F': Xizage(hs=2, ss=6, os=3, fs=10484, ls=1),
+        '8G': Xizage(hs=2, ss=6, os=3, fs=39732, ls=1),
+        '8H': Xizage(hs=2, ss=6, os=3, fs=39732, ls=1),
+        '8I': Xizage(hs=2, ss=6, os=3, fs=39732, ls=1),
+        '8J': Xizage(hs=2, ss=6, os=3, fs=39732, ls=1),
+        '9A': Xizage(hs=2, ss=6, os=3, fs=6180, ls=2),
+        '9B': Xizage(hs=2, ss=6, os=3, fs=6180, ls=2),
         '0z': Xizage(hs=2, ss=2, os=0, fs=None, ls=0),
         '1z': Xizage(hs=2, ss=2, os=1, fs=76, ls=1),
         '4z': Xizage(hs=2, ss=6, os=3, fs=80, ls=1),
@@ -805,8 +895,61 @@ def test_siger():
     """ Done Test """
 
 
+def test_indexer_pqc_codes():
+    """
+    Test post-quantum ML-DSA (FIPS 204) and SLH-DSA (FIPS 205) indexed signature
+    codes round trip with raw sizes from the FIPS standards across lead sizes 0, 1, 2
+    """
+    import os
+
+    # dual code: (current only code, FIPS raw signature size in bytes, lead size)
+    pqc = {
+        IdrDex.ML_DSA_65_Big_Sig: (IdrDex.ML_DSA_65_Big_Crt_Sig, 3309, 0),
+        IdrDex.SLH_DSA_SHA2_192s_Big_Sig: (IdrDex.SLH_DSA_SHA2_192s_Big_Crt_Sig, 16224, 0),
+        IdrDex.SLH_DSA_SHAKE_192s_Big_Sig: (IdrDex.SLH_DSA_SHAKE_192s_Big_Crt_Sig, 16224, 0),
+        IdrDex.ML_DSA_44_Big_Sig: (IdrDex.ML_DSA_44_Big_Crt_Sig, 2420, 1),
+        IdrDex.SLH_DSA_SHA2_128s_Big_Sig: (IdrDex.SLH_DSA_SHA2_128s_Big_Crt_Sig, 7856, 1),
+        IdrDex.SLH_DSA_SHAKE_128s_Big_Sig: (IdrDex.SLH_DSA_SHAKE_128s_Big_Crt_Sig, 7856, 1),
+        IdrDex.SLH_DSA_SHA2_256s_Big_Sig: (IdrDex.SLH_DSA_SHA2_256s_Big_Crt_Sig, 29792, 1),
+        IdrDex.SLH_DSA_SHAKE_256s_Big_Sig: (IdrDex.SLH_DSA_SHAKE_256s_Big_Crt_Sig, 29792, 1),
+        IdrDex.ML_DSA_87_Big_Sig: (IdrDex.ML_DSA_87_Big_Crt_Sig, 4627, 2),
+    }
+
+    index = 70000  # requires three char index
+    for code, (crt, size, ls) in pqc.items():
+        assert code in IdxSigDex and code in IdxBthSigDex
+        assert crt in IdxSigDex and crt in IdxCrtSigDex
+        for c in (code, crt):
+            assert Indexer.Sizes[c].ls == ls
+            assert Indexer._rawSize(c) == size
+
+        raw = os.urandom(size)
+        for c, ondex, expected in ((code, 5, 5), (code, None, index),
+                                   (crt, None, None)):
+            siger = Siger(raw=raw, code=c, index=index, ondex=ondex)
+            assert siger.code == c
+            assert siger.raw == raw
+            assert siger.index == index
+            assert siger.ondex == expected
+            assert len(siger.qb64) == Indexer.Sizes[c].fs
+            assert len(siger.qb2) == Indexer.Sizes[c].fs * 3 // 4
+
+            for kwa in (dict(qb64=siger.qb64), dict(qb64b=siger.qb64b),
+                        dict(qb2=siger.qb2)):
+                other = Siger(**kwa)
+                assert other.code == c
+                assert other.raw == raw
+                assert other.index == index
+                assert other.ondex == expected
+
+        with pytest.raises(RawMaterialError):  # one byte short
+            Siger(raw=raw[:-1], code=code, index=index)
+
+    """ Done Test """
+
+
 if __name__ == "__main__":
     test_indexer_class()
     test_indexer()
     test_siger()
-
+    test_indexer_pqc_codes()

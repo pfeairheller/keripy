@@ -341,7 +341,37 @@ class MatterCodex:
     No:                   str = '1AAL'  # No Falsey Boolean value
     Yes:                  str = '1AAM'  # Yes Truthy Boolean value
     Tag8:                 str = '1AAN'  # Tag8 8 B64 encoded chars for special values
-    TBD0S:                str = '1__-'  # Testing purposes only, fixed special values with non-empty raw lead size 0
+    ML_DSA_65_Sig:        str = '1AAQ'  # ML-DSA-65 signature (FIPS 204)
+    ML_DSA_87:            str = '1AAR'  # ML-DSA-87 public verification key (FIPS 204)
+    SLH_DSA_SHA2_128s_Seed:  str = '1AAS'  # Seed of SLH-DSA-SHA2-128s private key (FIPS 205)
+    SLH_DSA_SHAKE_128s_Seed: str = '1AAT'  # Seed of SLH-DSA-SHAKE-128s private key (FIPS 205)
+    SLH_DSA_SHA2_192s:       str = '1AAU'  # SLH-DSA-SHA2-192s public verification key (FIPS 205)
+    SLH_DSA_SHA2_192s_Sig:   str = '1AAV'  # SLH-DSA-SHA2-192s signature (FIPS 205)
+    SLH_DSA_SHA2_192s_Seed:  str = '1AAW'  # Seed of SLH-DSA-SHA2-192s private key (FIPS 205)
+    SLH_DSA_SHAKE_192s:      str = '1AAX'  # SLH-DSA-SHAKE-192s public verification key (FIPS 205)
+    SLH_DSA_SHAKE_192s_Sig:  str = '1AAY'  # SLH-DSA-SHAKE-192s signature (FIPS 205)
+    SLH_DSA_SHAKE_192s_Seed: str = '1AAZ'  # Seed of SLH-DSA-SHAKE-192s private key (FIPS 205)
+    SLH_DSA_SHA2_256s_Seed:  str = '1AAa'  # Seed of SLH-DSA-SHA2-256s private key (FIPS 205)
+    SLH_DSA_SHAKE_256s_Seed: str = '1AAb'  # Seed of SLH-DSA-SHAKE-256s private key (FIPS 205)
+    ML_DSA_44_Sig:        str = '2AAA'  # ML-DSA-44 signature (FIPS 204)
+    ML_DSA_44_Seed:       str = '2AAB'  # Seed of ML-DSA-44 private key (FIPS 204)
+    ML_DSA_65:            str = '2AAC'  # ML-DSA-65 public verification key (FIPS 204)
+    ML_DSA_65_Seed:       str = '2AAD'  # Seed of ML-DSA-65 private key (FIPS 204)
+    ML_DSA_87_Seed:       str = '2AAE'  # Seed of ML-DSA-87 private key (FIPS 204)
+    SLH_DSA_SHA2_128s:       str = '2AAF'  # SLH-DSA-SHA2-128s public verification key (FIPS 205)
+    SLH_DSA_SHA2_128s_Sig:   str = '2AAG'  # SLH-DSA-SHA2-128s signature (FIPS 205)
+    SLH_DSA_SHAKE_128s:      str = '2AAH'  # SLH-DSA-SHAKE-128s public verification key (FIPS 205)
+    SLH_DSA_SHAKE_128s_Sig:  str = '2AAI'  # SLH-DSA-SHAKE-128s signature (FIPS 205)
+    SLH_DSA_SHA2_256s_Sig:   str = '2AAJ'  # SLH-DSA-SHA2-256s signature (FIPS 205)
+    SLH_DSA_SHAKE_256s_Sig:  str = '2AAK'  # SLH-DSA-SHAKE-256s signature (FIPS 205)
+    ML_DSA_44:            str = '3AAA'  # ML-DSA-44 public verification key (FIPS 204)
+    ML_DSA_87_Sig:        str = '3AAB'  # ML-DSA-87 signature (FIPS 204)
+    SLH_DSA_SHA2_256s:       str = '3AAC'  # SLH-DSA-SHA2-256s public verification key (FIPS 205)
+    SLH_DSA_SHAKE_256s:      str = '3AAD'  # SLH-DSA-SHAKE-256s public verification key (FIPS 205)
+    XWing_Seed:           str = '2AAL'  # X-Wing ML-KEM-768+X25519 private decapsulation key 32 byte seed
+    XWing:                str = '3AAE'  # X-Wing ML-KEM-768+X25519 public encapsulation key 1216 bytes
+    ML_KEM_768:           str = '2AAM'  # ML-KEM-768 public encapsulation key 1184 bytes (FIPS 203)
+    TBD0S:               str = '1__-'  # Testing purposes only, fixed special values with non-empty raw lead size 0
     TBD0:                 str = '1___'  # Testing purposes only, fixed with lead size 0
     TBD1S:                str = '2__-'  # Testing purposes only, fixed special values with non-empty raw lead size 1
     TBD1:                 str = '2___'  # Testing purposes only, fixed with lead size 1
@@ -389,6 +419,24 @@ class MatterCodex:
     HPKEAuth_Cipher_Big_L0: str = '7AAG'  # HPKE Auth cipher bytes of sniffable stream plaintext big lead size 0
     HPKEAuth_Cipher_Big_L1: str = '8AAG'  # HPKE Auth cipher bytes of sniffable stream plaintext big lead size 1
     HPKEAuth_Cipher_Big_L2: str = '9AAG'  # HPKE Auth cipher bytes of sniffable stream plaintext big lead size 2
+    XWing_Cipher_L0:           str = '4I'  # X-Wing HPKE Base cipher bytes of sniffable stream plaintext lead size 0
+    XWing_Cipher_L1:           str = '5I'  # X-Wing HPKE Base cipher bytes of sniffable stream plaintext lead size 1
+    XWing_Cipher_L2:           str = '6I'  # X-Wing HPKE Base cipher bytes of sniffable stream plaintext lead size 2
+    XWing_Cipher_Big_L0:       str = '7AAI'  # X-Wing HPKE Base cipher bytes of sniffable stream plaintext big lead size 0
+    XWing_Cipher_Big_L1:       str = '8AAI'  # X-Wing HPKE Base cipher bytes of sniffable stream plaintext big lead size 1
+    XWing_Cipher_Big_L2:       str = '9AAI'  # X-Wing HPKE Base cipher bytes of sniffable stream plaintext big lead size 2
+    XWing_Cipher_QB64_L0:      str = '4J'  # X-Wing HPKE Base cipher bytes of QB64 plaintext lead size 0
+    XWing_Cipher_QB64_L1:      str = '5J'  # X-Wing HPKE Base cipher bytes of QB64 plaintext lead size 1
+    XWing_Cipher_QB64_L2:      str = '6J'  # X-Wing HPKE Base cipher bytes of QB64 plaintext lead size 2
+    XWing_Cipher_QB64_Big_L0:  str = '7AAJ'  # X-Wing HPKE Base cipher bytes of QB64 plaintext big lead size 0
+    XWing_Cipher_QB64_Big_L1:  str = '8AAJ'  # X-Wing HPKE Base cipher bytes of QB64 plaintext big lead size 1
+    XWing_Cipher_QB64_Big_L2:  str = '9AAJ'  # X-Wing HPKE Base cipher bytes of QB64 plaintext big lead size 2
+    XWing_Cipher_QB2_L0:       str = '4K'  # X-Wing HPKE Base cipher bytes of QB2 plaintext lead size 0
+    XWing_Cipher_QB2_L1:       str = '5K'  # X-Wing HPKE Base cipher bytes of QB2 plaintext lead size 1
+    XWing_Cipher_QB2_L2:       str = '6K'  # X-Wing HPKE Base cipher bytes of QB2 plaintext lead size 2
+    XWing_Cipher_QB2_Big_L0:   str = '7AAK'  # X-Wing HPKE Base cipher bytes of QB2 plaintext big lead size 0
+    XWing_Cipher_QB2_Big_L1:   str = '8AAK'  # X-Wing HPKE Base cipher bytes of QB2 plaintext big lead size 1
+    XWing_Cipher_QB2_Big_L2:   str = '9AAK'  # X-Wing HPKE Base cipher bytes of QB2 plaintext big lead size 2
 
 
     def __iter__(self):
@@ -834,6 +882,36 @@ class Matter:
         '1AAL': Sizage(hs=4, ss=0, xs=0, fs=4, ls=0),
         '1AAM': Sizage(hs=4, ss=0, xs=0, fs=4, ls=0),
         '1AAN': Sizage(hs=4, ss=8, xs=0, fs=12, ls=0),
+        '1AAQ': Sizage(hs=4, ss=0, xs=0, fs=4416, ls=0),
+        '1AAR': Sizage(hs=4, ss=0, xs=0, fs=3460, ls=0),
+        '1AAS': Sizage(hs=4, ss=0, xs=0, fs=68, ls=0),
+        '1AAT': Sizage(hs=4, ss=0, xs=0, fs=68, ls=0),
+        '1AAU': Sizage(hs=4, ss=0, xs=0, fs=68, ls=0),
+        '1AAV': Sizage(hs=4, ss=0, xs=0, fs=21636, ls=0),
+        '1AAW': Sizage(hs=4, ss=0, xs=0, fs=100, ls=0),
+        '1AAX': Sizage(hs=4, ss=0, xs=0, fs=68, ls=0),
+        '1AAY': Sizage(hs=4, ss=0, xs=0, fs=21636, ls=0),
+        '1AAZ': Sizage(hs=4, ss=0, xs=0, fs=100, ls=0),
+        '1AAa': Sizage(hs=4, ss=0, xs=0, fs=132, ls=0),
+        '1AAb': Sizage(hs=4, ss=0, xs=0, fs=132, ls=0),
+        '2AAA': Sizage(hs=4, ss=0, xs=0, fs=3232, ls=1),
+        '2AAB': Sizage(hs=4, ss=0, xs=0, fs=48, ls=1),
+        '2AAC': Sizage(hs=4, ss=0, xs=0, fs=2608, ls=1),
+        '2AAD': Sizage(hs=4, ss=0, xs=0, fs=48, ls=1),
+        '2AAE': Sizage(hs=4, ss=0, xs=0, fs=48, ls=1),
+        '2AAF': Sizage(hs=4, ss=0, xs=0, fs=48, ls=1),
+        '2AAG': Sizage(hs=4, ss=0, xs=0, fs=10480, ls=1),
+        '2AAH': Sizage(hs=4, ss=0, xs=0, fs=48, ls=1),
+        '2AAI': Sizage(hs=4, ss=0, xs=0, fs=10480, ls=1),
+        '2AAJ': Sizage(hs=4, ss=0, xs=0, fs=39728, ls=1),
+        '2AAK': Sizage(hs=4, ss=0, xs=0, fs=39728, ls=1),
+        '3AAA': Sizage(hs=4, ss=0, xs=0, fs=1756, ls=2),
+        '3AAB': Sizage(hs=4, ss=0, xs=0, fs=6176, ls=2),
+        '3AAC': Sizage(hs=4, ss=0, xs=0, fs=92, ls=2),
+        '3AAD': Sizage(hs=4, ss=0, xs=0, fs=92, ls=2),
+        '2AAL': Sizage(hs=4, ss=0, xs=0, fs=48, ls=1),
+        '3AAE': Sizage(hs=4, ss=0, xs=0, fs=1628, ls=2),
+        '2AAM': Sizage(hs=4, ss=0, xs=0, fs=1584, ls=1),
         '1__-': Sizage(hs=4, ss=2, xs=0, fs=12, ls=0),
         '1___': Sizage(hs=4, ss=0, xs=0, fs=8, ls=0),
         '2__-': Sizage(hs=4, ss=2, xs=1, fs=12, ls=1),
@@ -882,6 +960,24 @@ class Matter:
         '7AAG': Sizage(hs=4, ss=4, xs=0, fs=None, ls=0),
         '8AAG': Sizage(hs=4, ss=4, xs=0, fs=None, ls=1),
         '9AAG': Sizage(hs=4, ss=4, xs=0, fs=None, ls=2),
+        '4I': Sizage(hs=2, ss=2, xs=0, fs=None, ls=0),
+        '5I': Sizage(hs=2, ss=2, xs=0, fs=None, ls=1),
+        '6I': Sizage(hs=2, ss=2, xs=0, fs=None, ls=2),
+        '7AAI': Sizage(hs=4, ss=4, xs=0, fs=None, ls=0),
+        '8AAI': Sizage(hs=4, ss=4, xs=0, fs=None, ls=1),
+        '9AAI': Sizage(hs=4, ss=4, xs=0, fs=None, ls=2),
+        '4J': Sizage(hs=2, ss=2, xs=0, fs=None, ls=0),
+        '5J': Sizage(hs=2, ss=2, xs=0, fs=None, ls=1),
+        '6J': Sizage(hs=2, ss=2, xs=0, fs=None, ls=2),
+        '7AAJ': Sizage(hs=4, ss=4, xs=0, fs=None, ls=0),
+        '8AAJ': Sizage(hs=4, ss=4, xs=0, fs=None, ls=1),
+        '9AAJ': Sizage(hs=4, ss=4, xs=0, fs=None, ls=2),
+        '4K': Sizage(hs=2, ss=2, xs=0, fs=None, ls=0),
+        '5K': Sizage(hs=2, ss=2, xs=0, fs=None, ls=1),
+        '6K': Sizage(hs=2, ss=2, xs=0, fs=None, ls=2),
+        '7AAK': Sizage(hs=4, ss=4, xs=0, fs=None, ls=0),
+        '8AAK': Sizage(hs=4, ss=4, xs=0, fs=None, ls=1),
+        '9AAK': Sizage(hs=4, ss=4, xs=0, fs=None, ls=2),
     }
 
     Codes = asdict(MtrDex)  # map code name to code

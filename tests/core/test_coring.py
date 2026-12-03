@@ -270,6 +270,36 @@ def test_matter_class():
         'No': '1AAL',
         'Yes': '1AAM',
         'Tag8': '1AAN',
+        'ML_DSA_65_Sig': '1AAQ',
+        'ML_DSA_87': '1AAR',
+        'SLH_DSA_SHA2_128s_Seed': '1AAS',
+        'SLH_DSA_SHAKE_128s_Seed': '1AAT',
+        'SLH_DSA_SHA2_192s': '1AAU',
+        'SLH_DSA_SHA2_192s_Sig': '1AAV',
+        'SLH_DSA_SHA2_192s_Seed': '1AAW',
+        'SLH_DSA_SHAKE_192s': '1AAX',
+        'SLH_DSA_SHAKE_192s_Sig': '1AAY',
+        'SLH_DSA_SHAKE_192s_Seed': '1AAZ',
+        'SLH_DSA_SHA2_256s_Seed': '1AAa',
+        'SLH_DSA_SHAKE_256s_Seed': '1AAb',
+        'ML_DSA_44_Sig': '2AAA',
+        'ML_DSA_44_Seed': '2AAB',
+        'ML_DSA_65': '2AAC',
+        'ML_DSA_65_Seed': '2AAD',
+        'ML_DSA_87_Seed': '2AAE',
+        'SLH_DSA_SHA2_128s': '2AAF',
+        'SLH_DSA_SHA2_128s_Sig': '2AAG',
+        'SLH_DSA_SHAKE_128s': '2AAH',
+        'SLH_DSA_SHAKE_128s_Sig': '2AAI',
+        'SLH_DSA_SHA2_256s_Sig': '2AAJ',
+        'SLH_DSA_SHAKE_256s_Sig': '2AAK',
+        'ML_DSA_44': '3AAA',
+        'ML_DSA_87_Sig': '3AAB',
+        'SLH_DSA_SHA2_256s': '3AAC',
+        'SLH_DSA_SHAKE_256s': '3AAD',
+        'XWing_Seed': '2AAL',
+        'XWing': '3AAE',
+        'ML_KEM_768': '2AAM',
         'TBD0S': '1__-',
         'TBD0': '1___',
         'TBD1S': '2__-',
@@ -318,6 +348,24 @@ def test_matter_class():
         'HPKEAuth_Cipher_Big_L0': '7AAG',
         'HPKEAuth_Cipher_Big_L1': '8AAG',
         'HPKEAuth_Cipher_Big_L2': '9AAG',
+        'XWing_Cipher_L0': '4I',
+        'XWing_Cipher_L1': '5I',
+        'XWing_Cipher_L2': '6I',
+        'XWing_Cipher_Big_L0': '7AAI',
+        'XWing_Cipher_Big_L1': '8AAI',
+        'XWing_Cipher_Big_L2': '9AAI',
+        'XWing_Cipher_QB64_L0': '4J',
+        'XWing_Cipher_QB64_L1': '5J',
+        'XWing_Cipher_QB64_L2': '6J',
+        'XWing_Cipher_QB64_Big_L0': '7AAJ',
+        'XWing_Cipher_QB64_Big_L1': '8AAJ',
+        'XWing_Cipher_QB64_Big_L2': '9AAJ',
+        'XWing_Cipher_QB2_L0': '4K',
+        'XWing_Cipher_QB2_L1': '5K',
+        'XWing_Cipher_QB2_L2': '6K',
+        'XWing_Cipher_QB2_Big_L0': '7AAK',
+        'XWing_Cipher_QB2_Big_L1': '8AAK',
+        'XWing_Cipher_QB2_Big_L2': '9AAK',
     }
 
     assert Matter.Names == \
@@ -381,6 +429,36 @@ def test_matter_class():
         '1AAL': 'No',
         '1AAM': 'Yes',
         '1AAN': 'Tag8',
+        '1AAQ': 'ML_DSA_65_Sig',
+        '1AAR': 'ML_DSA_87',
+        '1AAS': 'SLH_DSA_SHA2_128s_Seed',
+        '1AAT': 'SLH_DSA_SHAKE_128s_Seed',
+        '1AAU': 'SLH_DSA_SHA2_192s',
+        '1AAV': 'SLH_DSA_SHA2_192s_Sig',
+        '1AAW': 'SLH_DSA_SHA2_192s_Seed',
+        '1AAX': 'SLH_DSA_SHAKE_192s',
+        '1AAY': 'SLH_DSA_SHAKE_192s_Sig',
+        '1AAZ': 'SLH_DSA_SHAKE_192s_Seed',
+        '1AAa': 'SLH_DSA_SHA2_256s_Seed',
+        '1AAb': 'SLH_DSA_SHAKE_256s_Seed',
+        '2AAA': 'ML_DSA_44_Sig',
+        '2AAB': 'ML_DSA_44_Seed',
+        '2AAC': 'ML_DSA_65',
+        '2AAD': 'ML_DSA_65_Seed',
+        '2AAE': 'ML_DSA_87_Seed',
+        '2AAF': 'SLH_DSA_SHA2_128s',
+        '2AAG': 'SLH_DSA_SHA2_128s_Sig',
+        '2AAH': 'SLH_DSA_SHAKE_128s',
+        '2AAI': 'SLH_DSA_SHAKE_128s_Sig',
+        '2AAJ': 'SLH_DSA_SHA2_256s_Sig',
+        '2AAK': 'SLH_DSA_SHAKE_256s_Sig',
+        '3AAA': 'ML_DSA_44',
+        '3AAB': 'ML_DSA_87_Sig',
+        '3AAC': 'SLH_DSA_SHA2_256s',
+        '3AAD': 'SLH_DSA_SHAKE_256s',
+        '2AAL': 'XWing_Seed',
+        '3AAE': 'XWing',
+        '2AAM': 'ML_KEM_768',
         '1__-': 'TBD0S',
         '1___': 'TBD0',
         '2__-': 'TBD1S',
@@ -429,6 +507,24 @@ def test_matter_class():
         '7AAG': 'HPKEAuth_Cipher_Big_L0',
         '8AAG': 'HPKEAuth_Cipher_Big_L1',
         '9AAG': 'HPKEAuth_Cipher_Big_L2',
+        '4I': 'XWing_Cipher_L0',
+        '5I': 'XWing_Cipher_L1',
+        '6I': 'XWing_Cipher_L2',
+        '7AAI': 'XWing_Cipher_Big_L0',
+        '8AAI': 'XWing_Cipher_Big_L1',
+        '9AAI': 'XWing_Cipher_Big_L2',
+        '4J': 'XWing_Cipher_QB64_L0',
+        '5J': 'XWing_Cipher_QB64_L1',
+        '6J': 'XWing_Cipher_QB64_L2',
+        '7AAJ': 'XWing_Cipher_QB64_Big_L0',
+        '8AAJ': 'XWing_Cipher_QB64_Big_L1',
+        '9AAJ': 'XWing_Cipher_QB64_Big_L2',
+        '4K': 'XWing_Cipher_QB2_L0',
+        '5K': 'XWing_Cipher_QB2_L1',
+        '6K': 'XWing_Cipher_QB2_L2',
+        '7AAK': 'XWing_Cipher_QB2_Big_L0',
+        '8AAK': 'XWing_Cipher_QB2_Big_L1',
+        '9AAK': 'XWing_Cipher_QB2_Big_L2',
     }
 
 
@@ -506,6 +602,36 @@ def test_matter_class():
         '1AAL': Sizage(hs=4, ss=0, xs=0, fs=4, ls=0),
         '1AAM': Sizage(hs=4, ss=0, xs=0, fs=4, ls=0),
         '1AAN': Sizage(hs=4, ss=8, xs=0, fs=12, ls=0),
+        '1AAQ': Sizage(hs=4, ss=0, xs=0, fs=4416, ls=0),
+        '1AAR': Sizage(hs=4, ss=0, xs=0, fs=3460, ls=0),
+        '1AAS': Sizage(hs=4, ss=0, xs=0, fs=68, ls=0),
+        '1AAT': Sizage(hs=4, ss=0, xs=0, fs=68, ls=0),
+        '1AAU': Sizage(hs=4, ss=0, xs=0, fs=68, ls=0),
+        '1AAV': Sizage(hs=4, ss=0, xs=0, fs=21636, ls=0),
+        '1AAW': Sizage(hs=4, ss=0, xs=0, fs=100, ls=0),
+        '1AAX': Sizage(hs=4, ss=0, xs=0, fs=68, ls=0),
+        '1AAY': Sizage(hs=4, ss=0, xs=0, fs=21636, ls=0),
+        '1AAZ': Sizage(hs=4, ss=0, xs=0, fs=100, ls=0),
+        '1AAa': Sizage(hs=4, ss=0, xs=0, fs=132, ls=0),
+        '1AAb': Sizage(hs=4, ss=0, xs=0, fs=132, ls=0),
+        '2AAA': Sizage(hs=4, ss=0, xs=0, fs=3232, ls=1),
+        '2AAB': Sizage(hs=4, ss=0, xs=0, fs=48, ls=1),
+        '2AAC': Sizage(hs=4, ss=0, xs=0, fs=2608, ls=1),
+        '2AAD': Sizage(hs=4, ss=0, xs=0, fs=48, ls=1),
+        '2AAE': Sizage(hs=4, ss=0, xs=0, fs=48, ls=1),
+        '2AAF': Sizage(hs=4, ss=0, xs=0, fs=48, ls=1),
+        '2AAG': Sizage(hs=4, ss=0, xs=0, fs=10480, ls=1),
+        '2AAH': Sizage(hs=4, ss=0, xs=0, fs=48, ls=1),
+        '2AAI': Sizage(hs=4, ss=0, xs=0, fs=10480, ls=1),
+        '2AAJ': Sizage(hs=4, ss=0, xs=0, fs=39728, ls=1),
+        '2AAK': Sizage(hs=4, ss=0, xs=0, fs=39728, ls=1),
+        '3AAA': Sizage(hs=4, ss=0, xs=0, fs=1756, ls=2),
+        '3AAB': Sizage(hs=4, ss=0, xs=0, fs=6176, ls=2),
+        '3AAC': Sizage(hs=4, ss=0, xs=0, fs=92, ls=2),
+        '3AAD': Sizage(hs=4, ss=0, xs=0, fs=92, ls=2),
+        '2AAL': Sizage(hs=4, ss=0, xs=0, fs=48, ls=1),
+        '3AAE': Sizage(hs=4, ss=0, xs=0, fs=1628, ls=2),
+        '2AAM': Sizage(hs=4, ss=0, xs=0, fs=1584, ls=1),
         '1__-': Sizage(hs=4, ss=2, xs=0, fs=12, ls=0),
         '1___': Sizage(hs=4, ss=0, xs=0, fs=8, ls=0),
         '2__-': Sizage(hs=4, ss=2, xs=1, fs=12, ls=1),
@@ -554,6 +680,24 @@ def test_matter_class():
         '7AAG': Sizage(hs=4, ss=4, xs=0, fs=None, ls=0),
         '8AAG': Sizage(hs=4, ss=4, xs=0, fs=None, ls=1),
         '9AAG': Sizage(hs=4, ss=4, xs=0, fs=None, ls=2),
+        '4I': Sizage(hs=2, ss=2, xs=0, fs=None, ls=0),
+        '5I': Sizage(hs=2, ss=2, xs=0, fs=None, ls=1),
+        '6I': Sizage(hs=2, ss=2, xs=0, fs=None, ls=2),
+        '7AAI': Sizage(hs=4, ss=4, xs=0, fs=None, ls=0),
+        '8AAI': Sizage(hs=4, ss=4, xs=0, fs=None, ls=1),
+        '9AAI': Sizage(hs=4, ss=4, xs=0, fs=None, ls=2),
+        '4J': Sizage(hs=2, ss=2, xs=0, fs=None, ls=0),
+        '5J': Sizage(hs=2, ss=2, xs=0, fs=None, ls=1),
+        '6J': Sizage(hs=2, ss=2, xs=0, fs=None, ls=2),
+        '7AAJ': Sizage(hs=4, ss=4, xs=0, fs=None, ls=0),
+        '8AAJ': Sizage(hs=4, ss=4, xs=0, fs=None, ls=1),
+        '9AAJ': Sizage(hs=4, ss=4, xs=0, fs=None, ls=2),
+        '4K': Sizage(hs=2, ss=2, xs=0, fs=None, ls=0),
+        '5K': Sizage(hs=2, ss=2, xs=0, fs=None, ls=1),
+        '6K': Sizage(hs=2, ss=2, xs=0, fs=None, ls=2),
+        '7AAK': Sizage(hs=4, ss=4, xs=0, fs=None, ls=0),
+        '8AAK': Sizage(hs=4, ss=4, xs=0, fs=None, ls=1),
+        '9AAK': Sizage(hs=4, ss=4, xs=0, fs=None, ls=2),
     }
 
 
@@ -5801,12 +5945,133 @@ def test_tholder():
     """ Done Test """
 
 
+def test_matter_pqc_codes():
+    """
+    Test post-quantum ML-DSA (FIPS 204) and SLH-DSA (FIPS 205) Matter codes
+    round trip with raw sizes from the FIPS standards across lead sizes 0, 1, 2
+    """
+    import os
+
+    # code: (FIPS raw size in bytes, lead size)
+    pqc = {
+        MtrDex.ML_DSA_65_Sig: (3309, 0),
+        MtrDex.ML_DSA_87: (2592, 0),
+        MtrDex.SLH_DSA_SHA2_128s_Seed: (48, 0),
+        MtrDex.SLH_DSA_SHAKE_128s_Seed: (48, 0),
+        MtrDex.SLH_DSA_SHA2_192s: (48, 0),
+        MtrDex.SLH_DSA_SHA2_192s_Sig: (16224, 0),
+        MtrDex.SLH_DSA_SHA2_192s_Seed: (72, 0),
+        MtrDex.SLH_DSA_SHAKE_192s: (48, 0),
+        MtrDex.SLH_DSA_SHAKE_192s_Sig: (16224, 0),
+        MtrDex.SLH_DSA_SHAKE_192s_Seed: (72, 0),
+        MtrDex.SLH_DSA_SHA2_256s_Seed: (96, 0),
+        MtrDex.SLH_DSA_SHAKE_256s_Seed: (96, 0),
+        MtrDex.ML_DSA_44_Sig: (2420, 1),
+        MtrDex.ML_DSA_44_Seed: (32, 1),
+        MtrDex.ML_DSA_65: (1952, 1),
+        MtrDex.ML_DSA_65_Seed: (32, 1),
+        MtrDex.ML_DSA_87_Seed: (32, 1),
+        MtrDex.SLH_DSA_SHA2_128s: (32, 1),
+        MtrDex.SLH_DSA_SHA2_128s_Sig: (7856, 1),
+        MtrDex.SLH_DSA_SHAKE_128s: (32, 1),
+        MtrDex.SLH_DSA_SHAKE_128s_Sig: (7856, 1),
+        MtrDex.SLH_DSA_SHA2_256s_Sig: (29792, 1),
+        MtrDex.SLH_DSA_SHAKE_256s_Sig: (29792, 1),
+        MtrDex.ML_DSA_44: (1312, 2),
+        MtrDex.ML_DSA_87_Sig: (4627, 2),
+        MtrDex.SLH_DSA_SHA2_256s: (64, 2),
+        MtrDex.SLH_DSA_SHAKE_256s: (64, 2),
+        MtrDex.ML_KEM_768: (1184, 1),  # FIPS 203 encapsulation key
+    }
+
+    for code, (size, ls) in pqc.items():
+        assert Matter.Sizes[code].ls == ls
+        assert (size + ls) % 3 == 0  # aligns on 24 bit boundary with lead
+        assert Matter._rawSize(code) == size
+
+        raw = os.urandom(size)
+        matter = Matter(raw=raw, code=code)
+        assert matter.code == code
+        assert matter.raw == raw
+        assert len(matter.qb64) == Matter.Sizes[code].fs
+        assert len(matter.qb2) == Matter.Sizes[code].fs * 3 // 4
+
+        for kwa in (dict(qb64=matter.qb64), dict(qb64b=matter.qb64b),
+                    dict(qb2=matter.qb2)):
+            other = Matter(**kwa)
+            assert other.code == code
+            assert other.raw == raw
+
+        with pytest.raises(RawMaterialError):  # one byte short
+            Matter(raw=raw[:-1], code=code)
+
+    """ Done Test """
+
+
+def test_matter_xwing_codes():
+    """
+    Test X-Wing (ML-KEM-768 + X25519) hybrid KEM key codes and X-Wing HPKE Base
+    variable size cipher codes. Sizes from draft-connolly-cfrg-xwing-kem-11:
+    public encapsulation key 1216 bytes, private decapsulation key seed 32 bytes,
+    encapsulated key (enc) 1120 bytes.
+    """
+    import os
+
+    # fixed size keys
+    for code, size, ls in ((MtrDex.XWing, 1216, 2), (MtrDex.XWing_Seed, 32, 1)):
+        assert Matter.Sizes[code].ls == ls
+        assert Matter._rawSize(code) == size
+        raw = os.urandom(size)
+        matter = Matter(raw=raw, code=code)
+        assert len(matter.qb64) == Matter.Sizes[code].fs
+        for kwa in (dict(qb64=matter.qb64), dict(qb64b=matter.qb64b),
+                    dict(qb2=matter.qb2)):
+            other = Matter(**kwa)
+            assert other.code == code
+            assert other.raw == raw
+
+    # variable size ciphers: raw is HPKE enc (1120) + AEAD ciphertext + 16 byte tag
+    # Matter adjusts code for lead size and big size given raw length
+    families = (
+        (MtrDex.XWing_Cipher_L0, ('4I', '5I', '6I'), ('7AAI', '8AAI', '9AAI')),
+        (MtrDex.XWing_Cipher_QB64_L0, ('4J', '5J', '6J'), ('7AAJ', '8AAJ', '9AAJ')),
+        (MtrDex.XWing_Cipher_QB2_L0, ('4K', '5K', '6K'), ('7AAK', '8AAK', '9AAK')),
+    )
+    enc, tag = 1120, 16
+    for start, smalls, bigs in families:
+        for ptsize in (44, 45, 46):  # plaintext sizes covering each lead size
+            size = enc + ptsize + tag
+            ls = (3 - (size % 3)) % 3
+            raw = os.urandom(size)
+            matter = Matter(raw=raw, code=start)
+            assert matter.code == smalls[ls]
+            assert matter.raw == raw
+            for kwa in (dict(qb64=matter.qb64), dict(qb64b=matter.qb64b),
+                        dict(qb2=matter.qb2)):
+                other = Matter(**kwa)
+                assert other.code == smalls[ls]
+                assert other.raw == raw
+
+        size = 64 ** 2 * 3 + 1  # too big for small soft size so promoted to big
+        ls = (3 - (size % 3)) % 3
+        raw = os.urandom(size)
+        matter = Matter(raw=raw, code=start)
+        assert matter.code == bigs[ls]
+        other = Matter(qb64=matter.qb64)
+        assert other.code == bigs[ls]
+        assert other.raw == raw
+
+    """ Done Test """
+
+
 if __name__ == "__main__":
     test_mapdom()
     test_mapcodex()
     test_matter_class()
     test_matter()
     test_matter_special()
+    test_matter_pqc_codes()
+    test_matter_xwing_codes()
     test_tagger()
     test_ilker()
     test_traitor()

@@ -67,6 +67,24 @@ class IndexerCodex:
     ECDSA_256r1_Big_Crt_Sig: str = "2F"  # ECDSA secp256r1 sig appears in current list only.
     Ed448_Big_Sig: str = '3A'  # Ed448 signature appears in both lists.
     Ed448_Big_Crt_Sig: str = '3B'  # Ed448 signature appears in current list only.
+    ML_DSA_65_Big_Sig: str = '3C'  # ML-DSA-65 signature appears in both lists.
+    ML_DSA_65_Big_Crt_Sig: str = '3D'  # ML-DSA-65 signature appears in current list only.
+    SLH_DSA_SHA2_192s_Big_Sig: str = '3E'  # SLH-DSA-SHA2-192s signature appears in both lists.
+    SLH_DSA_SHA2_192s_Big_Crt_Sig: str = '3F'  # SLH-DSA-SHA2-192s signature appears in current list only.
+    SLH_DSA_SHAKE_192s_Big_Sig: str = '3G'  # SLH-DSA-SHAKE-192s signature appears in both lists.
+    SLH_DSA_SHAKE_192s_Big_Crt_Sig: str = '3H'  # SLH-DSA-SHAKE-192s signature appears in current list only.
+    ML_DSA_44_Big_Sig: str = '8A'  # ML-DSA-44 signature appears in both lists.
+    ML_DSA_44_Big_Crt_Sig: str = '8B'  # ML-DSA-44 signature appears in current list only.
+    SLH_DSA_SHA2_128s_Big_Sig: str = '8C'  # SLH-DSA-SHA2-128s signature appears in both lists.
+    SLH_DSA_SHA2_128s_Big_Crt_Sig: str = '8D'  # SLH-DSA-SHA2-128s signature appears in current list only.
+    SLH_DSA_SHAKE_128s_Big_Sig: str = '8E'  # SLH-DSA-SHAKE-128s signature appears in both lists.
+    SLH_DSA_SHAKE_128s_Big_Crt_Sig: str = '8F'  # SLH-DSA-SHAKE-128s signature appears in current list only.
+    SLH_DSA_SHA2_256s_Big_Sig: str = '8G'  # SLH-DSA-SHA2-256s signature appears in both lists.
+    SLH_DSA_SHA2_256s_Big_Crt_Sig: str = '8H'  # SLH-DSA-SHA2-256s signature appears in current list only.
+    SLH_DSA_SHAKE_256s_Big_Sig: str = '8I'  # SLH-DSA-SHAKE-256s signature appears in both lists.
+    SLH_DSA_SHAKE_256s_Big_Crt_Sig: str = '8J'  # SLH-DSA-SHAKE-256s signature appears in current list only.
+    ML_DSA_87_Big_Sig: str = '9A'  # ML-DSA-87 signature appears in both lists.
+    ML_DSA_87_Big_Crt_Sig: str = '9B'  # ML-DSA-87 signature appears in current list only.
     TBD0: str = '0z'  # Test of Var len label L=N*4 <= 4095 char quadlets includes code
     TBD1: str = '1z'  # Test of index sig lead 1
     TBD4: str = '4z'  # Test of index sig lead 1 big
@@ -100,6 +118,24 @@ class IndexedSigCodex:
     ECDSA_256r1_Big_Crt_Sig: str = "2F"  # ECDSA secp256r1 sig appears in current list only.
     Ed448_Big_Sig: str = '3A'  # Ed448 signature appears in both lists.
     Ed448_Big_Crt_Sig: str = '3B'  # Ed448 signature appears in current list only.
+    ML_DSA_65_Big_Sig: str = '3C'  # ML-DSA-65 signature appears in both lists.
+    ML_DSA_65_Big_Crt_Sig: str = '3D'  # ML-DSA-65 signature appears in current list only.
+    SLH_DSA_SHA2_192s_Big_Sig: str = '3E'  # SLH-DSA-SHA2-192s signature appears in both lists.
+    SLH_DSA_SHA2_192s_Big_Crt_Sig: str = '3F'  # SLH-DSA-SHA2-192s signature appears in current list only.
+    SLH_DSA_SHAKE_192s_Big_Sig: str = '3G'  # SLH-DSA-SHAKE-192s signature appears in both lists.
+    SLH_DSA_SHAKE_192s_Big_Crt_Sig: str = '3H'  # SLH-DSA-SHAKE-192s signature appears in current list only.
+    ML_DSA_44_Big_Sig: str = '8A'  # ML-DSA-44 signature appears in both lists.
+    ML_DSA_44_Big_Crt_Sig: str = '8B'  # ML-DSA-44 signature appears in current list only.
+    SLH_DSA_SHA2_128s_Big_Sig: str = '8C'  # SLH-DSA-SHA2-128s signature appears in both lists.
+    SLH_DSA_SHA2_128s_Big_Crt_Sig: str = '8D'  # SLH-DSA-SHA2-128s signature appears in current list only.
+    SLH_DSA_SHAKE_128s_Big_Sig: str = '8E'  # SLH-DSA-SHAKE-128s signature appears in both lists.
+    SLH_DSA_SHAKE_128s_Big_Crt_Sig: str = '8F'  # SLH-DSA-SHAKE-128s signature appears in current list only.
+    SLH_DSA_SHA2_256s_Big_Sig: str = '8G'  # SLH-DSA-SHA2-256s signature appears in both lists.
+    SLH_DSA_SHA2_256s_Big_Crt_Sig: str = '8H'  # SLH-DSA-SHA2-256s signature appears in current list only.
+    SLH_DSA_SHAKE_256s_Big_Sig: str = '8I'  # SLH-DSA-SHAKE-256s signature appears in both lists.
+    SLH_DSA_SHAKE_256s_Big_Crt_Sig: str = '8J'  # SLH-DSA-SHAKE-256s signature appears in current list only.
+    ML_DSA_87_Big_Sig: str = '9A'  # ML-DSA-87 signature appears in both lists.
+    ML_DSA_87_Big_Crt_Sig: str = '9B'  # ML-DSA-87 signature appears in current list only.
 
     def __iter__(self):
         return iter(astuple(self))
@@ -122,6 +158,15 @@ class IndexedCurrentSigCodex:
     ECDSA_256k1_Big_Crt_Sig: str = '2D'  # ECDSA secp256k1 sig appears in current list only.
     ECDSA_256r1_Big_Crt_Sig: str = "2F"  # ECDSA secp256r1 sig appears in current list only.
     Ed448_Big_Crt_Sig: str = '3B'  # Ed448 signature appears in current list only.
+    ML_DSA_65_Big_Crt_Sig: str = '3D'  # ML-DSA-65 signature appears in current list only.
+    SLH_DSA_SHA2_192s_Big_Crt_Sig: str = '3F'  # SLH-DSA-SHA2-192s signature appears in current list only.
+    SLH_DSA_SHAKE_192s_Big_Crt_Sig: str = '3H'  # SLH-DSA-SHAKE-192s signature appears in current list only.
+    ML_DSA_44_Big_Crt_Sig: str = '8B'  # ML-DSA-44 signature appears in current list only.
+    SLH_DSA_SHA2_128s_Big_Crt_Sig: str = '8D'  # SLH-DSA-SHA2-128s signature appears in current list only.
+    SLH_DSA_SHAKE_128s_Big_Crt_Sig: str = '8F'  # SLH-DSA-SHAKE-128s signature appears in current list only.
+    SLH_DSA_SHA2_256s_Big_Crt_Sig: str = '8H'  # SLH-DSA-SHA2-256s signature appears in current list only.
+    SLH_DSA_SHAKE_256s_Big_Crt_Sig: str = '8J'  # SLH-DSA-SHAKE-256s signature appears in current list only.
+    ML_DSA_87_Big_Crt_Sig: str = '9B'  # ML-DSA-87 signature appears in current list only.
 
     def __iter__(self):
         return iter(astuple(self))
@@ -145,6 +190,15 @@ class IndexedBothSigCodex:
     ECDSA_256k1_Big_Sig: str = '2C'  # ECDSA secp256k1 sig appears in both lists.
     ECDSA_256r1_Big_Sig: str = "2E"  # ECDSA secp256r1 sig appears in both lists.
     Ed448_Big_Sig: str = '3A'  # Ed448 signature appears in both lists.
+    ML_DSA_65_Big_Sig: str = '3C'  # ML-DSA-65 signature appears in both lists.
+    SLH_DSA_SHA2_192s_Big_Sig: str = '3E'  # SLH-DSA-SHA2-192s signature appears in both lists.
+    SLH_DSA_SHAKE_192s_Big_Sig: str = '3G'  # SLH-DSA-SHAKE-192s signature appears in both lists.
+    ML_DSA_44_Big_Sig: str = '8A'  # ML-DSA-44 signature appears in both lists.
+    SLH_DSA_SHA2_128s_Big_Sig: str = '8C'  # SLH-DSA-SHA2-128s signature appears in both lists.
+    SLH_DSA_SHAKE_128s_Big_Sig: str = '8E'  # SLH-DSA-SHAKE-128s signature appears in both lists.
+    SLH_DSA_SHA2_256s_Big_Sig: str = '8G'  # SLH-DSA-SHA2-256s signature appears in both lists.
+    SLH_DSA_SHAKE_256s_Big_Sig: str = '8I'  # SLH-DSA-SHAKE-256s signature appears in both lists.
+    ML_DSA_87_Big_Sig: str = '9A'  # ML-DSA-87 signature appears in both lists.
 
     def __iter__(self):
         return iter(astuple(self))
@@ -196,7 +250,8 @@ class Indexer:
     # (stable) of code. The soft size, ss, (unstable) is always > 0 for Indexer.
     Hards = ({chr(c): 1 for c in range(65, 65 + 26)})
     Hards.update({chr(c): 1 for c in range(97, 97 + 26)})
-    Hards.update([('0', 2), ('1', 2), ('2', 2), ('3', 2), ('4', 2)])
+    Hards.update([('0', 2), ('1', 2), ('2', 2), ('3', 2), ('4', 2),
+                  ('8', 2), ('9', 2)])
     # Sizes table maps hs chars of code to Xizage namedtuple of (hs, ss, os, fs, ls)
     # where hs is hard size, ss is soft size, os is other index size,
     # and fs is full size, ls is lead size.
@@ -219,6 +274,24 @@ class Indexer:
         '2F': Xizage(hs=2, ss=4, os=2, fs=92, ls=0),
         '3A': Xizage(hs=2, ss=6, os=3, fs=160, ls=0),
         '3B': Xizage(hs=2, ss=6, os=3, fs=160, ls=0),
+        '3C': Xizage(hs=2, ss=6, os=3, fs=4420, ls=0),
+        '3D': Xizage(hs=2, ss=6, os=3, fs=4420, ls=0),
+        '3E': Xizage(hs=2, ss=6, os=3, fs=21640, ls=0),
+        '3F': Xizage(hs=2, ss=6, os=3, fs=21640, ls=0),
+        '3G': Xizage(hs=2, ss=6, os=3, fs=21640, ls=0),
+        '3H': Xizage(hs=2, ss=6, os=3, fs=21640, ls=0),
+        '8A': Xizage(hs=2, ss=6, os=3, fs=3236, ls=1),
+        '8B': Xizage(hs=2, ss=6, os=3, fs=3236, ls=1),
+        '8C': Xizage(hs=2, ss=6, os=3, fs=10484, ls=1),
+        '8D': Xizage(hs=2, ss=6, os=3, fs=10484, ls=1),
+        '8E': Xizage(hs=2, ss=6, os=3, fs=10484, ls=1),
+        '8F': Xizage(hs=2, ss=6, os=3, fs=10484, ls=1),
+        '8G': Xizage(hs=2, ss=6, os=3, fs=39732, ls=1),
+        '8H': Xizage(hs=2, ss=6, os=3, fs=39732, ls=1),
+        '8I': Xizage(hs=2, ss=6, os=3, fs=39732, ls=1),
+        '8J': Xizage(hs=2, ss=6, os=3, fs=39732, ls=1),
+        '9A': Xizage(hs=2, ss=6, os=3, fs=6180, ls=2),
+        '9B': Xizage(hs=2, ss=6, os=3, fs=6180, ls=2),
         '0z': Xizage(hs=2, ss=2, os=0, fs=None, ls=0),
         '1z': Xizage(hs=2, ss=2, os=1, fs=76, ls=1),
         '4z': Xizage(hs=2, ss=6, os=3, fs=80, ls=1),
@@ -237,7 +310,7 @@ class Indexer:
         codes with fs = None
         """
         hs, ss, os, fs, ls = cls.Sizes[code]  # get sizes
-        return ((fs - (hs + ss)) * 3 // 4)
+        return (((fs - (hs + ss)) * 3 // 4) - ls)
 
 
     def __init__(self, raw=None, code=IdrDex.Ed25519_Sig, index=0, ondex=None,
@@ -305,7 +378,7 @@ class Indexer:
                                                f"variable length material. os={os}.")
                 fs = (index * 4) + cs
 
-            rawsize = (fs - cs) * 3 // 4
+            rawsize = ((fs - cs) * 3 // 4) - ls  # exclude lead bytes
 
             raw = raw[:rawsize]  # copy rawsize from stream, may be less
             if len(raw) != rawsize:  # forbids shorter
@@ -634,7 +707,7 @@ class Indexer:
 
             raw = paw[ls:]
 
-        if len(raw) != (len(qb64b) - cs) * 3 // 4:  # exact lengths
+        if len(raw) != ((len(qb64b) - cs) * 3 // 4) - ls:  # exact lengths
             raise ConversionError(f"Improperly qualified material = {qb64b}")
 
         self._code = hard
