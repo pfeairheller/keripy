@@ -307,7 +307,8 @@ class MatterCodex:
     Label2:               str = 'W'  # Label2 2 bytes for label lead size 0
     Tag3:                 str = 'X'  # Tag3  3 B64 encoded chars for special values
     Tag7:                 str = 'Y'  # Tag7  7 B64 encoded chars for special values
-    Blind:                str = 'Z'  # Blinding factor 256 bits, Cryptographic strength deterministically generated from random salt
+    Tag11:                str = 'Z'  # Tag11  11 B64 encoded chars for special values
+    Salt_256:             str = 'a'  # Salt/seed/nonce/blind 256 bits
     Salt_128:             str = '0A'  # random salt/seed/nonce/private key or number of length 128 bits (Huge)
     Ed25519_Sig:          str = '0B'  # Ed25519 signature.
     ECDSA_256k1_Sig:      str = '0C'  # ECDSA secp256k1 signature.
@@ -341,6 +342,8 @@ class MatterCodex:
     No:                   str = '1AAL'  # No Falsey Boolean value
     Yes:                  str = '1AAM'  # Yes Truthy Boolean value
     Tag8:                 str = '1AAN'  # Tag8 8 B64 encoded chars for special values
+    Escape:               str = '1AAO'  # Escape code for escaping special map fields
+    Empty:                str = '1AAP'  # Empty value for Nonce, UUID, or related fields
     ML_DSA_65_Sig:        str = '1AAQ'  # ML-DSA-65 signature (FIPS 204)
     ML_DSA_87:            str = '1AAR'  # ML-DSA-87 public verification key (FIPS 204)
     SLH_DSA_SHA2_128s_Seed:  str = '1AAS'  # Seed of SLH-DSA-SHA2-128s private key (FIPS 205)
@@ -407,24 +410,24 @@ class MatterCodex:
     X25519_Cipher_QB2_Big_L0: str = '7AAE'  # X25519 sealed box cipher bytes of QB2 plaintext big lead size 0
     X25519_Cipher_QB2_Big_L1: str = '8AAE'  # X25519 sealed box cipher bytes of QB2 plaintext big lead size 1
     X25519_Cipher_QB2_Big_L2: str = '9AAE'  # X25519 sealed box cipher bytes of QB2 plaintext big lead size 2
-    HPKEBase_Cipher_L0:     str = '4F'  # HPKE Base cipher bytes of sniffable stream plaintext lead size 0
-    HPKEBase_Cipher_L1:     str = '5F'  # HPKE Base cipher bytes of sniffable stream plaintext lead size 1
-    HPKEBase_Cipher_L2:     str = '6F'  # HPKE Base cipher bytes of sniffable stream plaintext lead size 2
-    HPKEBase_Cipher_Big_L0: str = '7AAF'  # HPKE Base cipher bytes of sniffable stream plaintext big lead size 0
-    HPKEBase_Cipher_Big_L1: str = '8AAF'  # HPKE Base cipher bytes of sniffable stream plaintext big lead size 1
-    HPKEBase_Cipher_Big_L2: str = '9AAF'  # HPKE Base cipher bytes of sniffable stream plaintext big lead size 2
-    HPKEAuth_Cipher_L0:     str = '4G'  # HPKE Auth cipher bytes of sniffable stream plaintext lead size 0
-    HPKEAuth_Cipher_L1:     str = '5G'  # HPKE Auth cipher bytes of sniffable stream plaintext lead size 1
-    HPKEAuth_Cipher_L2:     str = '6G'  # HPKE Auth cipher bytes of sniffable stream plaintext lead size 2
-    HPKEAuth_Cipher_Big_L0: str = '7AAG'  # HPKE Auth cipher bytes of sniffable stream plaintext big lead size 0
-    HPKEAuth_Cipher_Big_L1: str = '8AAG'  # HPKE Auth cipher bytes of sniffable stream plaintext big lead size 1
-    HPKEAuth_Cipher_Big_L2: str = '9AAG'  # HPKE Auth cipher bytes of sniffable stream plaintext big lead size 2
-    XWing_Cipher_L0:           str = '4I'  # X-Wing HPKE Base cipher bytes of sniffable stream plaintext lead size 0
-    XWing_Cipher_L1:           str = '5I'  # X-Wing HPKE Base cipher bytes of sniffable stream plaintext lead size 1
-    XWing_Cipher_L2:           str = '6I'  # X-Wing HPKE Base cipher bytes of sniffable stream plaintext lead size 2
-    XWing_Cipher_Big_L0:       str = '7AAI'  # X-Wing HPKE Base cipher bytes of sniffable stream plaintext big lead size 0
-    XWing_Cipher_Big_L1:       str = '8AAI'  # X-Wing HPKE Base cipher bytes of sniffable stream plaintext big lead size 1
-    XWing_Cipher_Big_L2:       str = '9AAI'  # X-Wing HPKE Base cipher bytes of sniffable stream plaintext big lead size 2
+    HPKEBase_Cipher_L0:     str = '4F'  # HPKE Base cipher bytes of QB2 plaintext lead size 0
+    HPKEBase_Cipher_L1:     str = '5F'  # HPKE Base cipher bytes of QB2 plaintext lead size 1
+    HPKEBase_Cipher_L2:     str = '6F'  # HPKE Base cipher bytes of QB2 plaintext lead size 2
+    HPKEBase_Cipher_Big_L0: str = '7AAF'  # HPKE Base cipher bytes of QB2 plaintext big lead size 0
+    HPKEBase_Cipher_Big_L1: str = '8AAF'  # HPKE Base cipher bytes of QB2 plaintext big lead size 1
+    HPKEBase_Cipher_Big_L2: str = '9AAF'  # HPKE Base cipher bytes of QB2 plaintext big lead size 2
+    Decimal_L0:     str = '4H'  # Decimal B64 string float and int lead size 0
+    Decimal_L1:     str = '5H'  # Decimal B64 string float and int lead size 1
+    Decimal_L2:     str = '6H'  # Decimal B64 string float and int lead size 2
+    Decimal_Big_L0: str = '7AAH'  # Decimal B64 string float and int big lead size 0
+    Decimal_Big_L1: str = '8AAH'  # Decimal B64 string float and int big lead size 1
+    Decimal_Big_L2: str = '9AAH'  # Decimal B64 string float and int big lead size 2
+    XWing_Cipher_L0:           str = '4I'  # X-Wing HPKE Base cipher bytes of QB2 plaintext lead size 0
+    XWing_Cipher_L1:           str = '5I'  # X-Wing HPKE Base cipher bytes of QB2 plaintext lead size 1
+    XWing_Cipher_L2:           str = '6I'  # X-Wing HPKE Base cipher bytes of QB2 plaintext lead size 2
+    XWing_Cipher_Big_L0:       str = '7AAI'  # X-Wing HPKE Base cipher bytes of QB2 plaintext big lead size 0
+    XWing_Cipher_Big_L1:       str = '8AAI'  # X-Wing HPKE Base cipher bytes of QB2 plaintext big lead size 1
+    XWing_Cipher_Big_L2:       str = '9AAI'  # X-Wing HPKE Base cipher bytes of QB2 plaintext big lead size 2
     XWing_Cipher_QB64_L0:      str = '4J'  # X-Wing HPKE Base cipher bytes of QB64 plaintext lead size 0
     XWing_Cipher_QB64_L1:      str = '5J'  # X-Wing HPKE Base cipher bytes of QB64 plaintext lead size 1
     XWing_Cipher_QB64_L2:      str = '6J'  # X-Wing HPKE Base cipher bytes of QB64 plaintext lead size 2
@@ -535,6 +538,28 @@ TexDex = TextCodex()  # Make instance
 
 
 
+@dataclass(frozen=True)
+class DecimalCodex:
+    """DecimalCodex is codex of all variable sized Base64 String representation
+    of decimal numbers both signed and unsigned, float and int.
+    Only provide defined codes.
+    Undefined are left out so that inclusion(exclusion) via 'in' operator works.
+    """
+    Decimal_L0:     str = '4H'  # Decimal B64 string float and int lead size 0
+    Decimal_L1:     str = '5H'  # Decimal B64 string float and int lead size 1
+    Decimal_L2:     str = '6H'  # Decimal B64 string float and int lead size 2
+    Decimal_Big_L0: str = '7AAH'  # Decimal B64 string float and int big lead size 0
+    Decimal_Big_L1: str = '8AAH'  # Decimal B64 string float and int big lead size 1
+    Decimal_Big_L2: str = '9AAH'  # Decimal B64 string float and int big lead size 2
+
+    def __iter__(self):
+        return iter(astuple(self))
+
+
+DecDex = DecimalCodex()  # Make instance
+
+
+
 # When add new to DigCodes update Saider.Digests and Serder.Digests class attr
 @dataclass(frozen=True)
 class DigCodex:
@@ -606,6 +631,7 @@ class TagCodex:
     Tag8:  str = '1AAN'  # 8 B64 char tag
     Tag9:  str = '0N'  # 9 B64 char tag with 1 pre pad
     Tag10: str = '0O'  # 10 B64 char tag
+    Tag11: str = 'Z'  # 11 B64 char tag
 
     def __iter__(self):
         return iter(astuple(self))
@@ -632,6 +658,8 @@ class LabelCodex:
     Tag8:  str = '1AAN'  # 8 B64 char tag
     Tag9:  str = '0N'  # 9 B64 char tag with 1 pre pad
     Tag10: str = '0O'  # 10 B64 char tag
+    Tag11: str = 'Z'   # 11 B64 char tag
+    Empty: str = '1AAP'  # Empty value for Nonce, UUID, state or related fields
     StrB64_L0:     str = '4A'  # String Base64 Only Leader Size 0
     StrB64_L1:     str = '5A'  # String Base64 Only Leader Size 1
     StrB64_L2:     str = '6A'  # String Base64 Only Leader Size 2
@@ -848,7 +876,8 @@ class Matter:
         'W': Sizage(hs=1, ss=0, xs=0, fs=4, ls=0),
         'X': Sizage(hs=1, ss=3, xs=0, fs=4, ls=0),
         'Y': Sizage(hs=1, ss=7, xs=0, fs=8, ls=0),
-        'Z': Sizage(hs=1, ss=0, xs=0, fs=44, ls=0),
+        'Z': Sizage(hs=1, ss=11, xs=0, fs=12, ls=0),
+        'a': Sizage(hs=1, ss=0, xs=0, fs=44, ls=0),
         '0A': Sizage(hs=2, ss=0, xs=0, fs=24, ls=0),
         '0B': Sizage(hs=2, ss=0, xs=0, fs=88, ls=0),
         '0C': Sizage(hs=2, ss=0, xs=0, fs=88, ls=0),
@@ -882,6 +911,8 @@ class Matter:
         '1AAL': Sizage(hs=4, ss=0, xs=0, fs=4, ls=0),
         '1AAM': Sizage(hs=4, ss=0, xs=0, fs=4, ls=0),
         '1AAN': Sizage(hs=4, ss=8, xs=0, fs=12, ls=0),
+        '1AAO': Sizage(hs=4, ss=0, xs=0, fs=4, ls=0),
+        '1AAP': Sizage(hs=4, ss=0, xs=0, fs=4, ls=0),
         '1AAQ': Sizage(hs=4, ss=0, xs=0, fs=4416, ls=0),
         '1AAR': Sizage(hs=4, ss=0, xs=0, fs=3460, ls=0),
         '1AAS': Sizage(hs=4, ss=0, xs=0, fs=68, ls=0),
@@ -954,12 +985,12 @@ class Matter:
         '7AAF': Sizage(hs=4, ss=4, xs=0, fs=None, ls=0),
         '8AAF': Sizage(hs=4, ss=4, xs=0, fs=None, ls=1),
         '9AAF': Sizage(hs=4, ss=4, xs=0, fs=None, ls=2),
-        '4G': Sizage(hs=2, ss=2, xs=0, fs=None, ls=0),
-        '5G': Sizage(hs=2, ss=2, xs=0, fs=None, ls=1),
-        '6G': Sizage(hs=2, ss=2, xs=0, fs=None, ls=2),
-        '7AAG': Sizage(hs=4, ss=4, xs=0, fs=None, ls=0),
-        '8AAG': Sizage(hs=4, ss=4, xs=0, fs=None, ls=1),
-        '9AAG': Sizage(hs=4, ss=4, xs=0, fs=None, ls=2),
+        '4H': Sizage(hs=2, ss=2, xs=0, fs=None, ls=0),
+        '5H': Sizage(hs=2, ss=2, xs=0, fs=None, ls=1),
+        '6H': Sizage(hs=2, ss=2, xs=0, fs=None, ls=2),
+        '7AAH': Sizage(hs=4, ss=4, xs=0, fs=None, ls=0),
+        '8AAH': Sizage(hs=4, ss=4, xs=0, fs=None, ls=1),
+        '9AAH': Sizage(hs=4, ss=4, xs=0, fs=None, ls=2),
         '4I': Sizage(hs=2, ss=2, xs=0, fs=None, ls=0),
         '5I': Sizage(hs=2, ss=2, xs=0, fs=None, ls=1),
         '6I': Sizage(hs=2, ss=2, xs=0, fs=None, ls=2),

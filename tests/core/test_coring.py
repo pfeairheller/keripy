@@ -44,7 +44,7 @@ from keri.core.coring import (Saids, Sadder, Tholder, Seqner, NumDex, Number,
                               TagDex, Tagger, Ilker, Traitor, Labeler, LabelDex,
                               Verser, Versage, )
 from keri.core.coring import Kindage, Kinds
-from keri.core.coring import (Sizage, MtrDex, Matter)
+from keri.core.coring import (Sizage, MtrDex, Matter, DecDex)
 from keri.core.coring import (Verfer, Cigar, Saider, DigDex,
                               Diger, Prefixer,)
 from keri.core.coring import versify, deversify, Rever, MAXVERFULLSPAN
@@ -236,7 +236,8 @@ def test_matter_class():
         'Label2': 'W',
         'Tag3': 'X',
         'Tag7': 'Y',
-        'Blind': 'Z',
+        'Tag11': 'Z',
+        'Salt_256': 'a',
         'Salt_128': '0A',
         'Ed25519_Sig': '0B',
         'ECDSA_256k1_Sig': '0C',
@@ -270,6 +271,8 @@ def test_matter_class():
         'No': '1AAL',
         'Yes': '1AAM',
         'Tag8': '1AAN',
+        'Escape': '1AAO',
+        'Empty': '1AAP',
         'ML_DSA_65_Sig': '1AAQ',
         'ML_DSA_87': '1AAR',
         'SLH_DSA_SHA2_128s_Seed': '1AAS',
@@ -342,12 +345,12 @@ def test_matter_class():
         'HPKEBase_Cipher_Big_L0': '7AAF',
         'HPKEBase_Cipher_Big_L1': '8AAF',
         'HPKEBase_Cipher_Big_L2': '9AAF',
-        'HPKEAuth_Cipher_L0': '4G',
-        'HPKEAuth_Cipher_L1': '5G',
-        'HPKEAuth_Cipher_L2': '6G',
-        'HPKEAuth_Cipher_Big_L0': '7AAG',
-        'HPKEAuth_Cipher_Big_L1': '8AAG',
-        'HPKEAuth_Cipher_Big_L2': '9AAG',
+        'Decimal_L0': '4H',
+        'Decimal_L1': '5H',
+        'Decimal_L2': '6H',
+        'Decimal_Big_L0': '7AAH',
+        'Decimal_Big_L1': '8AAH',
+        'Decimal_Big_L2': '9AAH',
         'XWing_Cipher_L0': '4I',
         'XWing_Cipher_L1': '5I',
         'XWing_Cipher_L2': '6I',
@@ -395,7 +398,8 @@ def test_matter_class():
         'W': 'Label2',
         'X': 'Tag3',
         'Y': 'Tag7',
-        'Z': 'Blind',
+        'Z': 'Tag11',
+        'a': 'Salt_256',
         '0A': 'Salt_128',
         '0B': 'Ed25519_Sig',
         '0C': 'ECDSA_256k1_Sig',
@@ -429,6 +433,8 @@ def test_matter_class():
         '1AAL': 'No',
         '1AAM': 'Yes',
         '1AAN': 'Tag8',
+        '1AAO': 'Escape',
+        '1AAP': 'Empty',
         '1AAQ': 'ML_DSA_65_Sig',
         '1AAR': 'ML_DSA_87',
         '1AAS': 'SLH_DSA_SHA2_128s_Seed',
@@ -501,12 +507,12 @@ def test_matter_class():
         '7AAF': 'HPKEBase_Cipher_Big_L0',
         '8AAF': 'HPKEBase_Cipher_Big_L1',
         '9AAF': 'HPKEBase_Cipher_Big_L2',
-        '4G': 'HPKEAuth_Cipher_L0',
-        '5G': 'HPKEAuth_Cipher_L1',
-        '6G': 'HPKEAuth_Cipher_L2',
-        '7AAG': 'HPKEAuth_Cipher_Big_L0',
-        '8AAG': 'HPKEAuth_Cipher_Big_L1',
-        '9AAG': 'HPKEAuth_Cipher_Big_L2',
+        '4H': 'Decimal_L0',
+        '5H': 'Decimal_L1',
+        '6H': 'Decimal_L2',
+        '7AAH': 'Decimal_Big_L0',
+        '8AAH': 'Decimal_Big_L1',
+        '9AAH': 'Decimal_Big_L2',
         '4I': 'XWing_Cipher_L0',
         '5I': 'XWing_Cipher_L1',
         '6I': 'XWing_Cipher_L2',
@@ -568,7 +574,8 @@ def test_matter_class():
         'W': Sizage(hs=1, ss=0, xs=0, fs=4, ls=0),
         'X': Sizage(hs=1, ss=3, xs=0, fs=4, ls=0),
         'Y': Sizage(hs=1, ss=7, xs=0, fs=8, ls=0),
-        'Z': Sizage(hs=1, ss=0, xs=0, fs=44, ls=0),
+        'Z': Sizage(hs=1, ss=11, xs=0, fs=12, ls=0),
+        'a': Sizage(hs=1, ss=0, xs=0, fs=44, ls=0),
         '0A': Sizage(hs=2, ss=0, xs=0, fs=24, ls=0),
         '0B': Sizage(hs=2, ss=0, xs=0, fs=88, ls=0),
         '0C': Sizage(hs=2, ss=0, xs=0, fs=88, ls=0),
@@ -602,6 +609,8 @@ def test_matter_class():
         '1AAL': Sizage(hs=4, ss=0, xs=0, fs=4, ls=0),
         '1AAM': Sizage(hs=4, ss=0, xs=0, fs=4, ls=0),
         '1AAN': Sizage(hs=4, ss=8, xs=0, fs=12, ls=0),
+        '1AAO': Sizage(hs=4, ss=0, xs=0, fs=4, ls=0),
+        '1AAP': Sizage(hs=4, ss=0, xs=0, fs=4, ls=0),
         '1AAQ': Sizage(hs=4, ss=0, xs=0, fs=4416, ls=0),
         '1AAR': Sizage(hs=4, ss=0, xs=0, fs=3460, ls=0),
         '1AAS': Sizage(hs=4, ss=0, xs=0, fs=68, ls=0),
@@ -674,12 +683,12 @@ def test_matter_class():
         '7AAF': Sizage(hs=4, ss=4, xs=0, fs=None, ls=0),
         '8AAF': Sizage(hs=4, ss=4, xs=0, fs=None, ls=1),
         '9AAF': Sizage(hs=4, ss=4, xs=0, fs=None, ls=2),
-        '4G': Sizage(hs=2, ss=2, xs=0, fs=None, ls=0),
-        '5G': Sizage(hs=2, ss=2, xs=0, fs=None, ls=1),
-        '6G': Sizage(hs=2, ss=2, xs=0, fs=None, ls=2),
-        '7AAG': Sizage(hs=4, ss=4, xs=0, fs=None, ls=0),
-        '8AAG': Sizage(hs=4, ss=4, xs=0, fs=None, ls=1),
-        '9AAG': Sizage(hs=4, ss=4, xs=0, fs=None, ls=2),
+        '4H': Sizage(hs=2, ss=2, xs=0, fs=None, ls=0),
+        '5H': Sizage(hs=2, ss=2, xs=0, fs=None, ls=1),
+        '6H': Sizage(hs=2, ss=2, xs=0, fs=None, ls=2),
+        '7AAH': Sizage(hs=4, ss=4, xs=0, fs=None, ls=0),
+        '8AAH': Sizage(hs=4, ss=4, xs=0, fs=None, ls=1),
+        '9AAH': Sizage(hs=4, ss=4, xs=0, fs=None, ls=2),
         '4I': Sizage(hs=2, ss=2, xs=0, fs=None, ls=0),
         '5I': Sizage(hs=2, ss=2, xs=0, fs=None, ls=1),
         '6I': Sizage(hs=2, ss=2, xs=0, fs=None, ls=2),
@@ -3774,7 +3783,7 @@ def test_tagger():
     assert tagger.tag == tag
 
 
-    tags = 'abcdefghij'
+    tags = 'abcdefghijk'
     alltags = dict()
     for l in range(1, len(astuple(TagDex)) + 1):
         tag = tags[:l]
@@ -3795,7 +3804,8 @@ def test_tagger():
             7: ('abcdefg', 'Y'),
             8: ('abcdefgh', '1AAN'),
             9: ('abcdefghi', '0N'),
-            10: ('abcdefghij', '0O')
+            10: ('abcdefghij', '0O'),
+            11: ('abcdefghijk', 'Z')
          }
     """ Done Test """
 
@@ -6064,6 +6074,82 @@ def test_matter_xwing_codes():
     """ Done Test """
 
 
+def test_matter_spec_aligned_codes():
+    """
+    Test codes aligned with the CESR spec code table: Tag11 at 'Z' with the
+    256 bit salt/blind moved to 'a', Escape and Empty, Decimal number strings,
+    and removal of HPKE Auth cipher codes.
+    """
+    # Tag11 replaces Blind at 'Z', Salt_256 at 'a'
+    assert MtrDex.Tag11 == 'Z'
+    assert MtrDex.Salt_256 == 'a'
+    assert not hasattr(MtrDex, "Blind")
+    assert TagDex.Tag11 == 'Z'
+    assert astuple(TagDex)[10] == 'Z'  # Tagger._codify relies on size order
+    assert LabelDex.Tag11 == 'Z'
+    assert LabelDex.Empty == '1AAP'
+
+    tag = 'abcdefghijk'
+    tagger = Tagger(tag=tag)
+    assert tagger.code == MtrDex.Tag11
+    assert tagger.qb64 == 'Z' + tag
+    assert Tagger(qb64=tagger.qb64).tag == tag
+    assert Tagger(qb2=tagger.qb2).tag == tag
+
+    with pytest.raises(kering.InvalidSoftError):  # 12 chars too big for a tag
+        Tagger(tag=tag + 'l')
+
+    labeler = Labeler(label=tag)  # 11 char label now encodes as Tag11
+    assert labeler.code == LabelDex.Tag11
+    assert labeler.qb64 == 'Z' + tag
+    assert Labeler(qb64=labeler.qb64).label == tag
+
+    raw = bytes(range(32))
+    salt = Matter(raw=raw, code=MtrDex.Salt_256)
+    assert len(salt.qb64) == 44
+    assert salt.qb64[0] == 'a'
+    assert Matter(qb64=salt.qb64).raw == raw
+
+    # Escape and Empty have no raw and no soft
+    for code in (MtrDex.Escape, MtrDex.Empty):
+        matter = Matter(raw=b'', code=code)
+        assert matter.qb64 == code
+        assert matter.raw == b''
+        assert Matter(qb64=code).code == code
+        assert Matter(qb2=matter.qb2).code == code
+    assert Labeler(qb64=MtrDex.Empty).label == ''
+
+    # Decimal number strings
+    assert asdict(DecDex) == {
+        'Decimal_L0': '4H',
+        'Decimal_L1': '5H',
+        'Decimal_L2': '6H',
+        'Decimal_Big_L0': '7AAH',
+        'Decimal_Big_L1': '8AAH',
+        'Decimal_Big_L2': '9AAH',
+    }
+    for code in DecDex:
+        assert code in MtrDex
+        assert Matter.Sizes[code].fs is None
+
+    # Matter adjusts lead size code given raw size
+    for raw, code in ((b'123', DecDex.Decimal_L0), (b'1.5', DecDex.Decimal_L0),
+                      (b'-12.5', DecDex.Decimal_L1), (b'1234', DecDex.Decimal_L2)):
+        matter = Matter(raw=raw, code=DecDex.Decimal_L0)
+        assert matter.code == code
+        assert Matter(qb64=matter.qb64).raw == raw
+
+    # HPKE Auth cipher codes removed
+    for code in ('4G', '5G', '6G', '7AAG', '8AAG', '9AAG'):
+        assert code not in Matter.Sizes
+        assert code not in MtrDex
+    assert not any(name.startswith("HPKEAuth") for name in asdict(MtrDex))
+    for code in ('4F', '5F', '6F', '7AAF', '8AAF', '9AAF'):
+        assert code in Matter.Sizes  # HPKE Base remains
+
+    """ Done Test """
+
+
 if __name__ == "__main__":
     test_mapdom()
     test_mapcodex()
@@ -6072,6 +6158,7 @@ if __name__ == "__main__":
     test_matter_special()
     test_matter_pqc_codes()
     test_matter_xwing_codes()
+    test_matter_spec_aligned_codes()
     test_tagger()
     test_ilker()
     test_traitor()
