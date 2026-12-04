@@ -1640,6 +1640,32 @@ class Baser(dbing.LMDBer):
             yield msg
 
 
+    def cloneWitnessKelsIter(self, pre):
+        """
+        Returns iterator of first seen event messages with attachments of the
+        KELs of the self-addressing witnesses of pre, i.e. those designated by
+        any establishment event in the FEL of pre whose prefix is a digest.
+
+        A receiver of the KEL of pre needs these witness KELs before it can
+        verify their witness indexed signatures (wigs) or their signed replies.
+        Basic witness prefixes are their own public key so need no KEL.
+        Only yields witness KELs known to this database.
+
+        Parameters:
+            pre (str | bytes): identifier prefix whose witnesses' KELs to clone
+        """
+        if hasattr(pre, 'encode'):
+            pre = pre.encode("utf-8")
+        seen = set()
+        for _, _, dig in self.getFelItemPreIter(pre):
+            for prefixer in (self.wits.get(keys=dbing.dgKey(pre, dig)) or []):
+                wit = prefixer.qb64
+                if wit in seen or prefixer.code not in coring.DigDex:
+                    continue
+                seen.add(wit)
+                if wit in self.kevers:
+                    yield from self.clonePreIter(pre=wit)
+
     def cloneAllPreIter(self):
         """
         Returns iterator of first seen event messages with attachments for all
@@ -1747,6 +1773,7 @@ class Baser(dbing.LMDBer):
             dkever = self.kevers[kever.delpre]
             yield from self.cloneDelegation(dkever)
 
+            yield from self.cloneWitnessKelsIter(pre=kever.delpre)
             for dmsg in self.clonePreIter(pre=kever.delpre, fn=0):
                 yield dmsg
 

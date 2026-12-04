@@ -4991,10 +4991,15 @@ class Kevery:
                     raise QueryNotFoundError(msg)
 
             msgs = list()  # outgoing messages
+            # KELs of self-addressing witnesses so receiver can verify their wigs
+            for msg in self.db.cloneWitnessKelsIter(pre=pre):
+                msgs.append(msg)
             for msg in self.db.clonePreIter(pre=pre, fn=fn):
                 msgs.append(msg)
 
             if kever.delpre:
+                for msg in self.db.cloneWitnessKelsIter(pre=kever.delpre):
+                    msgs.append(msg)
                 cloner = self.db.clonePreIter(pre=kever.delpre, fn=0)  # create iterator at 0
                 for msg in cloner:
                     msgs.append(msg)

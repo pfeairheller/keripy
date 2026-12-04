@@ -1543,6 +1543,10 @@ class BaseHab:
         for msg in self.db.cloneDelegation(kever=kever):
             msgs.extend(msg)
 
+        # KELs of self-addressing witnesses so receiver can verify their wigs
+        for msg in self.db.cloneWitnessKelsIter(pre=pre):
+            msgs.extend(msg)
+
         for msg in self.db.clonePreIter(pre=pre, fn=fn):
             msgs.extend(msg)
 

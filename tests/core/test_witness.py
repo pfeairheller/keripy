@@ -736,7 +736,10 @@ def test_self_addressing_witnesses():
 
         # van validator gets cam KEL with wig before knowing wes KEL
         vanKvy = eventing.Kevery(db=vanHby.db, lax=False, local=False)
-        camKel = bytearray(camHab.replay())
+        # bare KEL without witness KELs
+        camKel = bytearray()
+        for msg in camHab.db.clonePreIter(pre=camHab.pre):
+            camKel.extend(msg)
         parsing.Parser().parse(ims=bytearray(camKel), kvy=vanKvy, local=False)
         assert camHab.pre not in vanKvy.kevers  # partially witnessed escrow
         assert len(list(vanHby.db.uwes.getItemIter())) == 1
@@ -748,6 +751,16 @@ def test_self_addressing_witnesses():
         assert vanKvy.kevers[camHab.pre].sn == 0
         assert len(vanHby.db.getWigs(dgkey)) == 1
         assert list(vanHby.db.uwes.getItemIter()) == []
+
+        # Hab.replay includes KELs of self-addressing witnesses first
+        replay = bytearray(camHab.replay())
+        lead = serdering.SerderKERI(raw=bytes(replay))
+        assert lead.pre == wesHab.pre and lead.said == wesHab.kever.serder.said
+        with habbing.openHby(name="vel", base="test", salt=salt) as velHby:
+            velKvy = eventing.Kevery(db=velHby.db, lax=False, local=False)
+            parsing.Parser().parse(ims=replay, kvy=velKvy, local=False)
+            assert velKvy.kevers[camHab.pre].sn == 0
+            assert wesHab.pre in velKvy.kevers
 
         # vic knows wes KEL first so cam KEL accepted directly
         vicKvy = eventing.Kevery(db=vicHby.db, lax=False, local=False)
@@ -770,7 +783,10 @@ def test_self_addressing_witnesses():
 
         with habbing.openHby(name="ned", base="test", salt=salt) as nedHby:
             nedKvy = eventing.Kevery(db=nedHby.db, lax=False, local=False)
-            parsing.Parser().parse(ims=bytearray(bobHab.replay()), kvy=nedKvy, local=False)
+            bobKel = bytearray()  # bare KEL without witness KELs
+            for msg in bobHab.db.clonePreIter(pre=bobHab.pre):
+                bobKel.extend(msg)
+            parsing.Parser().parse(ims=bobKel, kvy=nedKvy, local=False)
             assert nedKvy.kevers[bobHab.pre].sn == 0  # accepted via wok
             assert len(nedHby.db.getWigs(bdgkey)) == 1
             assert len(list(nedHby.db.uwes.getItemIter())) == 1  # wes wig

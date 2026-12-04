@@ -495,6 +495,8 @@ def introduce(hab, wit):
 
     if not found:  # no receipt from remote so send own inception
         # no vrcs or rct of own icp from remote so send own inception
+        for msg in hab.db.cloneWitnessKelsIter(pre=hab.pre):
+            msgs.extend(msg)
         for msg in hab.db.clonePreIter(pre=hab.pre):
             msgs.extend(msg)
         for msg in hab.db.cloneDelegation(hab.kever):

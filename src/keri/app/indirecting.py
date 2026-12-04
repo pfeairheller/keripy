@@ -1246,6 +1246,9 @@ class QueryEnd:
                 raise falcon.HTTPBadRequest(description="'pre' query param is required")
 
             evnts = bytearray()
+            # KELs of self-addressing witnesses so receiver can verify their wigs
+            for msg in self.hab.db.cloneWitnessKelsIter(pre=pre):
+                evnts.extend(msg)
 
             sn = req.get_param_as_int("sn")
             if sn is not None: ## query for event with seq-num >= sn
@@ -1369,10 +1372,15 @@ class KeyLogEnd:
                 raise falcon.HTTPNotFound(title="AID not found", description=msg)
 
         msgs = bytearray()  # outgoing messages
+        # KELs of self-addressing witnesses so receiver can verify their wigs
+        for msg in self.hab.db.cloneWitnessKelsIter(pre=pre):
+            msgs.extend(msg)
         for msg in self.hab.db.clonePreIter(pre=pre, fn=fn):
             msgs.extend(msg)
 
         if kever.delpre:
+            for msg in self.hab.db.cloneWitnessKelsIter(pre=kever.delpre):
+                msgs.extend(msg)
             cloner = self.hab.db.clonePreIter(pre=kever.delpre, fn=0)  # create iterator at 0
             for msg in cloner:
                 msgs.extend(msg)

@@ -106,15 +106,19 @@ class Receiptor(doing.DoDoer):
                 rserder = serdering.SerderKERI(raw=rct)
                 del rct[:rserder.size]
 
-                # pull off the count code
-                core.Counter(qb64b=rct, strip=True, gvrsn=kering.Vrsn_1_0)
-                rcts[wit] = rct
+                # pull off the count code, keep it since basic witnesses
+                # return receipt couples while self-addressing witnesses
+                # return witness indexed signatures
+                ctr = core.Counter(qb64b=rct, strip=True, gvrsn=kering.Vrsn_1_0)
+                if ctr.name in (core.Codens.AttachmentGroup,
+                                core.Codens.BigAttachmentGroup):  # pipelined
+                    ctr = core.Counter(qb64b=rct, strip=True, gvrsn=kering.Vrsn_1_0)
+                rcts[wit] = (ctr, rct)
             else:
                 print(f"invalid response {rep.status} from witnesses {wit}")
 
         for wit in rcts:
             ewits = [w for w in rcts if w != wit]
-            wigs = [sig for w, sig in rcts.items() if w != wit]
 
             msg = bytearray()
             if ser.ked['t'] in (coring.Ilks.icp, coring.Ilks.dip):  # introduce new witnesses
@@ -127,10 +131,15 @@ class Receiptor(doing.DoDoer):
                                        sn=sn,
                                        said=ser.said)
             msg.extend(rserder.raw)
-            msg.extend(core.Counter(core.Codens.NonTransReceiptCouples,
-                                    count=len(wigs), gvrsn=kering.Vrsn_1_0).qb64b)
-            for wig in wigs:
-                msg.extend(wig)
+            for name in (core.Codens.NonTransReceiptCouples, core.Codens.WitnessIdxSigs):
+                groups = [(ctr, atc) for w, (ctr, atc) in rcts.items()
+                          if w != wit and ctr.name == name]
+                if not groups:
+                    continue
+                msg.extend(core.Counter(name, count=sum(ctr.count for ctr, _ in groups),
+                                        gvrsn=kering.Vrsn_1_0).qb64b)
+                for _, atc in groups:
+                    msg.extend(atc)
 
             client = clients[wit]
 
@@ -315,7 +324,7 @@ class Receiptor(doing.DoDoer):
         client, clientDoer = httpClient(hab, wit)
         self.extend([clientDoer])
 
-        for fmsg in hab.db.clonePreIter(pre=pre):
+        for fmsg in (*hab.db.cloneWitnessKelsIter(pre=pre), *hab.db.clonePreIter(pre=pre)):
             httping.streamCESRRequests(client=client, dest=wit, ims=bytearray(fmsg))
             while not client.responses:
                 yield self.tock
@@ -469,6 +478,8 @@ class WitnessReceiptor(doing.DoDoer):
 
                         if ser.ked['t'] in (coring.Ilks.icp, coring.Ilks.dip) or \
                                 "ba" in ser.ked and wit in ser.ked["ba"]:  # Newly added witness, must send full KEL to catch up
+                            for fmsg in hab.db.cloneWitnessKelsIter(pre=pre):
+                                witer.msgs.append(bytearray(fmsg))
                             for fmsg in hab.db.clonePreIter(pre=pre):
                                 witer.msgs.append(bytearray(fmsg))
 
@@ -491,13 +502,9 @@ class WitnessReceiptor(doing.DoDoer):
 
                 # make sure all witnesses have fully receipted KERL and know about each other
                 for witer in witers:
-                    ewits = []
-                    wigers = []
-                    for i, wit in enumerate(wits):
-                        if wit == witer.wit:
-                            continue
-                        ewits.append(wit)
-                        wigers.append(awigers[i])
+                    ewits = [wit for wit in wits if wit != witer.wit]
+                    windex = wits.index(witer.wit)
+                    wigers = [wiger for wiger in awigers if wiger.index != windex]
 
                     if len(wigers) == 0:
                         continue
@@ -1203,21 +1210,43 @@ def httpClient(hab, wit):
 
 
 def schemes(db, eids):
+    """
+    Returns location scheme reply messages for each eid in eids such as to
+    introduce witnesses to each other. A self-addressing eid's KEL precedes its
+    replies since they are signed with its transferable signature group and
+    its KEL is needed to verify its witness indexed signatures.
+    """
     msgs = bytearray()
     for eid in eids:
+        if coring.Prefixer(qb64=eid).code in coring.DigDex and eid in db.kevers:
+            for msg in db.clonePreIter(pre=eid):
+                msgs.extend(msg)
         for scheme in kering.Schemes:
             keys = (eid, scheme)
             said = db.lans.get(keys=keys)
             if said is not None:
                 serder = db.rpys.get(keys=(said.qb64,))
                 cigars = db.scgs.get(keys=(said.qb64,))
+                tsgs = eventing.fetchTsgs(db=db.ssgs, saider=said)
 
                 if len(cigars) == 1:
                     (verfer, cigar) = cigars[0]
                     cigar.verfer = verfer
                 else:
                     cigar = None
+
+                if tsgs:
+                    (prefixer, seqner, diger, sigers) = tsgs[0]
+                    seal = eventing.SealEvent(i=prefixer.qb64,
+                                              s=seqner.snh,
+                                              d=diger.qb64)
+                else:
+                    sigers = None
+                    seal = None
+
                 msgs.extend(eventing.messagize(serder=serder,
-                                               cigars=[cigar],
+                                               cigars=[cigar] if cigar else [],
+                                               sigers=sigers,
+                                               seal=seal,
                                                pipelined=True))
     return msgs
