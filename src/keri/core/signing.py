@@ -58,6 +58,33 @@ MLDSA_SUITES = {
 }
 
 
+# Human readable signing key type names, such as for CLI options and config
+# files, mapped to the seed code of the key suite.
+KeyTypes = {
+    "ed25519": MtrDex.Ed25519_Seed,
+    "ecdsa-256r1": MtrDex.ECDSA_256r1_Seed,
+    "ecdsa-256k1": MtrDex.ECDSA_256k1_Seed,
+    "ml-dsa-44": MtrDex.ML_DSA_44_Seed,
+    "ml-dsa-65": MtrDex.ML_DSA_65_Seed,
+    "ml-dsa-87": MtrDex.ML_DSA_87_Seed,
+}
+
+
+def seedCodeOfKeyType(name):
+    """
+    Returns seed code for human readable signing key type name in KeyTypes,
+    case insensitive, e.g. "ml-dsa-65" returns MtrDex.ML_DSA_65_Seed.
+
+    Raises:
+        ValueError: when name is not a supported key type
+    """
+    try:
+        return KeyTypes[name.strip().lower()]
+    except (KeyError, AttributeError):
+        raise ValueError(f"Unsupported key type = {name!r}, must be one of "
+                         f"{', '.join(KeyTypes)}.")
+
+
 def seedCodeOf(code):
     """Returns signing seed code for verifier (public key) code such that
     Signer(code=seedCodeOf(verfer.code)) creates the same kind of key pair.

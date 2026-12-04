@@ -15,6 +15,7 @@ from keri import help
 from keri import kering
 from keri.app import directing, indirecting, habbing, keeping, configing
 from keri.app.cli.common import existing
+from keri.core import signing
 
 logger = help.ogler.getLogger()
 
@@ -62,6 +63,17 @@ parser.add_argument("--logfile", action="store", required=False, default=None,
                          "(the file name and log subdirectory are derived internally).")
 parser.add_argument("--no-prompt", action="store_true", default=None, required=False,
                     help="Disable interactive prompt", dest="noPrompt")
+parser.add_argument("--key-type", dest="keyType", action="store", default=None,
+                    choices=list(signing.KeyTypes),
+                    help="Signing key type of the witness identifier when first created. "
+                         "Default is the 'keyType' in the witness's config file section, else ed25519. "
+                         "ML-DSA key types require a self-addressing identifier.")
+parser.add_argument("--self-addressing", dest="selfAddressing",
+                    action=argparse.BooleanOptionalAction, default=None,
+                    help="Create the witness identifier as self-addressing (digest) with a "
+                         "non-transferable inception event (no next keys) instead of a basic "
+                         "identifier that is the public key. Default is the 'selfAddressing' "
+                         "in the witness's config file section, else only for ML-DSA key types.")
 
 
 def launch(args):
@@ -95,7 +107,9 @@ def launch(args):
                keypath=args.keypath,
                certpath=args.certpath,
                cafilepath=args.cafilepath,
-               noPrompt=args.noPrompt)
+               noPrompt=args.noPrompt,
+               keyType=args.keyType,
+               selfAddressing=args.selfAddressing)
 
     logger.info("\n******* Ended Witness for %s listening: http/%s, tcp/%s"
                 ".******\n\n", args.name, args.http, args.tcp)
@@ -103,9 +117,16 @@ def launch(args):
 
 def runWitness(name="witness", base="", alias="witness", bran="", tcp=5631, http=5632, expire=0.0,
                configDir="", configFile="", keypath=None, certpath=None, cafilepath=None,
-               noPrompt=None):
+               noPrompt=None, keyType=None, selfAddressing=None):
     """
     Setup and run one witness
+
+    Parameters:
+        keyType (str | None): signing key type name from signing.KeyTypes used
+            when the witness identifier is first created
+        selfAddressing (bool | None): True means self-addressing witness
+            identifier with non-transferable inception event. See
+            indirecting.setupWitness for defaults from config file.
     """
     noPrompt = noPrompt if noPrompt is not None else not sys.stdin.isatty()  # When not TTY then do not prompt
 
@@ -141,7 +162,9 @@ def runWitness(name="witness", base="", alias="witness", bran="", tcp=5631, http
                                               httpPort=http,
                                               keypath=keypath,
                                               certpath=certpath,
-                                              cafilepath=cafilepath))
+                                              cafilepath=cafilepath,
+                                              keyType=keyType,
+                                              selfAddressing=selfAddressing))
 
         directing.runController(doers=doers, expire=expire)
     except Exception:

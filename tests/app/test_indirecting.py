@@ -337,6 +337,81 @@ def test_metrics_end():
         reger.close()
 
 
+def test_setup_witness_hab_key_options():
+    """
+    Test witness identifier key options from parameters and config file
+    """
+    from keri.app import configing
+    from keri.core import MtrDex
+
+    salt = core.Salter(raw=b'0123456789abcdef').qb64
+
+    # defaults: basic Ed25519 witness unchanged
+    with habbing.openHby(name="wdef", salt=salt) as hby:
+        assert indirecting.witnessCodes(hby, "wdef") == (MtrDex.Ed25519_Seed, None, False)
+        hab = indirecting.setupWitnessHab(hby, alias="wdef")
+        assert hab.pre == hab.kever.verfers[0].qb64
+        assert hab.kever.prefixer.code == MtrDex.Ed25519N
+        # no explicit options so existing witness reused
+        assert indirecting.setupWitnessHab(hby, alias="wdef").pre == hab.pre
+        # explicit options matching existing are fine
+        assert indirecting.setupWitnessHab(hby, alias="wdef", keyType="ed25519",
+                                           selfAddressing=False).pre == hab.pre
+        # explicit conflicting options raise
+        with pytest.raises(kering.ConfigurationError):
+            indirecting.setupWitnessHab(hby, alias="wdef", keyType="ml-dsa-65")
+        with pytest.raises(kering.ConfigurationError):
+            indirecting.setupWitnessHab(hby, alias="wdef", selfAddressing=True)
+
+    # parameters
+    with habbing.openHby(name="wpar", salt=salt) as hby:
+        assert indirecting.witnessCodes(hby, "w", keyType="ML-DSA-65") == \
+            (MtrDex.ML_DSA_65_Seed, MtrDex.Blake3_256, True)  # ML-DSA implies digest
+        assert indirecting.witnessCodes(hby, "w", keyType="ecdsa-256r1") == \
+            (MtrDex.ECDSA_256r1_Seed, None, True)
+        assert indirecting.witnessCodes(hby, "w", selfAddressing=True) == \
+            (MtrDex.Ed25519_Seed, MtrDex.Blake3_256, True)
+        with pytest.raises(kering.ConfigurationError):
+            indirecting.witnessCodes(hby, "w", keyType="ml-dsa-65", selfAddressing=False)
+        with pytest.raises(kering.ConfigurationError):
+            indirecting.witnessCodes(hby, "w", keyType="rsa")
+
+        hab = indirecting.setupWitnessHab(hby, alias="wpq", keyType="ml-dsa-87")
+        assert hab.kever.prefixer.code == MtrDex.Blake3_256
+        assert not hab.kever.transferable
+        assert hab.kever.verfers[0].code == MtrDex.ML_DSA_87N
+        hab = indirecting.setupWitnessHab(hby, alias="wsa", selfAddressing=True)
+        assert hab.kever.prefixer.code == MtrDex.Blake3_256
+        assert hab.kever.verfers[0].code == MtrDex.Ed25519N
+        hab = indirecting.setupWitnessHab(hby, alias="wk1", keyType="ecdsa-256k1")
+        assert hab.pre == hab.kever.verfers[0].qb64
+        assert hab.kever.prefixer.code == MtrDex.ECDSA_256k1N
+
+    # config file section for alias, parameters override
+    cf = configing.Configer(name="wcf", temp=True, reopen=True, clear=True)
+    cf.put(dict(dt="2026-01-01T00:00:00.000000+00:00",
+                wcf=dict(dt="2026-01-01T00:00:00.000000+00:00",
+                         curls=["http://127.0.0.1:5699/"],
+                         keyType="ml-dsa-65", selfAddressing=True)))
+    with habbing.openHby(name="wcf", salt=salt, cf=cf) as hby:
+        assert indirecting.witnessCodes(hby, "wcf") == \
+            (MtrDex.ML_DSA_65_Seed, MtrDex.Blake3_256, True)
+        assert indirecting.witnessCodes(hby, "wcf", keyType="ed25519", selfAddressing=False) == \
+            (MtrDex.Ed25519_Seed, None, True)
+        assert indirecting.witnessCodes(hby, "other") == (MtrDex.Ed25519_Seed, None, False)
+
+        hab = indirecting.setupWitnessHab(hby, alias="wcf")
+        assert hab.kever.prefixer.code == MtrDex.Blake3_256
+        assert hab.kever.verfers[0].code == MtrDex.ML_DSA_65N
+        # curls from config signed as loc scheme reply by digest witness
+        assert hab.fetchUrls(eid=hab.pre, scheme=kering.Schemes.http) \
+            == {kering.Schemes.http: "http://127.0.0.1:5699/"}
+        assert hby.db.lans.get(keys=(hab.pre, kering.Schemes.http)) is not None
+        # reopening with same config reuses witness
+        assert indirecting.setupWitnessHab(hby, alias="wcf").pre == hab.pre
+    cf.close(clear=True)
+
+
 if __name__ == "__main__":
     test_mailbox_iter()
     test_qrymailbox_iter()

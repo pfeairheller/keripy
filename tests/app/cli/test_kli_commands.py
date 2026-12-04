@@ -532,3 +532,74 @@ def test_logfile_emits_deprecation_warning(monkeypatch, capsys, tmp_path):
     args.handler(args)
     assert "deprecated" not in capsys.readouterr().err
 
+
+
+# --- kli witness start key options for self-addressing and ML-DSA witnesses ---
+
+def test_witness_start_key_options_parse(monkeypatch):
+    """--key-type and --self-addressing are parsed and passed to runWitness"""
+    captured = {}
+    monkeypatch.setattr(help.ogler, "level", help.ogler.level)
+    monkeypatch.setattr(witness_start, "runWitness", lambda **kw: captured.update(kw))
+
+    args = _parse(["witness", "start", "--alias", "wit"])
+    args.handler(args)
+    assert captured["keyType"] is None and captured["selfAddressing"] is None
+
+    args = _parse(["witness", "start", "--alias", "wit", "--key-type", "ml-dsa-65",
+                   "--self-addressing"])
+    args.handler(args)
+    assert captured["keyType"] == "ml-dsa-65" and captured["selfAddressing"] is True
+
+    args = _parse(["witness", "start", "--alias", "wit", "--no-self-addressing"])
+    args.handler(args)
+    assert captured["selfAddressing"] is False
+
+    with pytest.raises(SystemExit):  # unsupported key type rejected by argparse
+        _parse(["witness", "start", "--alias", "wit", "--key-type", "rsa"])
+
+
+def test_run_witness_creates_ml_dsa_witness(helpers, monkeypatch):
+    """runWitness creates self-addressing ML-DSA witness from key options and
+    refuses conflicting options on restart"""
+    from keri import kering
+    from keri.app import indirecting
+
+    name = "test-pq-witness"
+    helpers.remove_test_dirs(name)
+    bran = '0123456789abcdefghijk'
+    made = {}
+
+    def fake_setup(**kw):  # create witness hab without binding server ports
+        hab = indirecting.setupWitnessHab(kw["hby"], alias=kw["alias"],
+                                          keyType=kw["keyType"],
+                                          selfAddressing=kw["selfAddressing"])
+        made.update(pre=hab.pre, prefix_code=hab.kever.prefixer.code,
+                    key_code=hab.kever.verfers[0].code,
+                    transferable=hab.kever.transferable)
+        return []
+
+    monkeypatch.setattr(witness_start.indirecting, "setupWitness", fake_setup)
+    monkeypatch.setattr(witness_start.directing, "runController", lambda doers, expire=0.0: None)
+
+    try:
+        witness_start.runWitness(name=name, alias="wpq", bran=bran, configFile=None,
+                                 keyType="ml-dsa-65", noPrompt=True)
+        assert made["prefix_code"] == coring.MtrDex.Blake3_256
+        assert made["key_code"] == coring.MtrDex.ML_DSA_65N
+        assert made["transferable"] is False
+        pre = made["pre"]
+
+        # restart without options reuses witness
+        witness_start.runWitness(name=name, alias="wpq", bran=bran, configFile=None,
+                                 noPrompt=True)
+        assert made["pre"] == pre
+
+        # restart with conflicting options fails loudly
+        with pytest.raises(kering.ConfigurationError):
+            witness_start.runWitness(name=name, alias="wpq", bran=bran, configFile=None,
+                                     keyType="ed25519", noPrompt=True)
+    finally:
+        hby = habbing.Habery(name=name, bran=bran, temp=False)
+        hby.close(clear=True)
+        helpers.remove_test_dirs(name)

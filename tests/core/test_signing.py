@@ -1579,6 +1579,23 @@ def test_seed_code_of_and_ecdsa_encrypt():
     """Done Test"""
 
 
+def test_seed_code_of_key_type():
+    """Test human readable key type names map to seed codes"""
+    from keri.core.signing import KeyTypes, seedCodeOfKeyType
+
+    assert seedCodeOfKeyType("ed25519") == MtrDex.Ed25519_Seed
+    assert seedCodeOfKeyType(" ML-DSA-65 ") == MtrDex.ML_DSA_65_Seed
+    assert seedCodeOfKeyType("ecdsa-256k1") == MtrDex.ECDSA_256k1_Seed
+    for name, code in KeyTypes.items():
+        assert seedCodeOfKeyType(name) == code
+        Signer(code=code)  # every key type is a supported signer
+    for bad in ("rsa", "", None, MtrDex.Ed25519_Seed):
+        with pytest.raises(ValueError):
+            seedCodeOfKeyType(bad)
+
+    """Done Test"""
+
+
 if __name__ == "__main__":
     test_signer()
     test_signer_mldsa()

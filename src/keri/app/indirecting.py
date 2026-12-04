@@ -25,7 +25,7 @@ from ..db.dbing import dgKey
 from ..metric import EscrowEnd
 from .habbing import GroupHab
 from .. import help, kering, core
-from ..core import (eventing, parsing, routing, coring, serdering,
+from ..core import (eventing, parsing, routing, coring, serdering, signing,
                     Counter, Codens)
 from ..core.coring import Ilks
 from ..db import basing, dbing
@@ -38,11 +38,95 @@ from ..vdr.eventing import Tevery
 logger = help.ogler.getLogger()
 
 
+def witnessCodes(hby, alias, keyType=None, selfAddressing=None):
+    """
+    Returns tuple (icode, code, explicit) of the witness signing key seed code,
+    prefix derivation code, and whether either was explicitly configured.
+
+    Options come from the parameters when not None, else from the witness's
+    named section, alias, in the Habery config file, e.g.
+
+        {"wan": {"dt": "...", "curls": [...],
+                 "keyType": "ml-dsa-65", "selfAddressing": true}}
+
+    keyType defaults to "ed25519". selfAddressing defaults to False, which
+    makes a basic non-transferable prefix that is the public key itself. True
+    makes a self-addressing (digest) prefix with an inception event with no
+    next keys. ML-DSA keys require self-addressing since their public keys are
+    too large for basic prefixes, so ML-DSA defaults selfAddressing to True.
+
+    Raises:
+        kering.ConfigurationError: for unsupported key type or ML-DSA with
+            selfAddressing explicitly False
+    """
+    conf = {}
+    if hby.cf is not None:
+        conf = hby.cf.get().get(alias, {})
+        conf = conf if isinstance(conf, dict) else {}
+    keyType = keyType if keyType is not None else conf.get("keyType")
+    selfAddressing = (selfAddressing if selfAddressing is not None
+                      else conf.get("selfAddressing"))
+    explicit = keyType is not None or selfAddressing is not None
+
+    try:
+        icode = signing.seedCodeOfKeyType(keyType if keyType is not None else "ed25519")
+    except ValueError as ex:
+        raise kering.ConfigurationError(str(ex)) from ex
+
+    if icode in signing.MLDSA_SUITES:
+        if selfAddressing is False:
+            raise kering.ConfigurationError(f"Witness {alias} with key type "
+                                            f"{keyType} requires a self-addressing"
+                                            f" prefix. ML-DSA keys are too large "
+                                            f"for basic prefixes.")
+        selfAddressing = True
+
+    code = coring.MtrDex.Blake3_256 if selfAddressing else None
+    return (icode, code, explicit)
+
+
+def setupWitnessHab(hby, alias="witness", keyType=None, selfAddressing=None):
+    """
+    Returns witness Hab for alias, creating its non-transferable identifier
+    with the key options from witnessCodes when it does not yet exist.
+
+    Raises:
+        kering.ConfigurationError: when explicitly configured key options
+            conflict with those of an existing witness identifier, since key
+            options only apply when the witness identifier is created.
+    """
+    icode, code, explicit = witnessCodes(hby, alias, keyType=keyType,
+                                         selfAddressing=selfAddressing)
+    hab = hby.habByName(name=alias)
+    if hab is None:
+        hab = hby.makeHab(name=alias, transferable=False, icode=icode, code=code)
+    elif explicit:  # ensure existing witness matches configured key options
+        hicode = signing.seedCodeOf(hab.kever.verfers[0].code)
+        hdigest = hab.kever.prefixer.code in coring.DigDex
+        if hicode != icode or hdigest != (code is not None):
+            raise kering.ConfigurationError(f"Existing witness {alias}={hab.pre} "
+                                            f"was created with different key options"
+                                            f" than configured. Key options only "
+                                            f"apply when the witness is created.")
+    return hab
+
+
 def setupWitness(hby, alias="witness", mbx=None, aids=None, tcpPort=5631, httpPort=5632,
-                 keypath=None, certpath=None, cafilepath=None):
+                 keypath=None, certpath=None, cafilepath=None, keyType=None,
+                 selfAddressing=None):
     """
     Setup witness controller and doers
 
+    Parameters:
+        keyType (str | None): signing key type name from signing.KeyTypes for
+            a new witness identifier. None means from config file else ed25519
+        selfAddressing (bool | None): True means new witness identifier is
+            self-addressing with an inception event with no next keys. False
+            means basic. None means from config file else False unless ML-DSA.
+
+    Key options only apply when the witness identifier is first created.
+    Explicit options that conflict with an existing witness raise
+    kering.ConfigurationError rather than being silently ignored.
     """
     host = "0.0.0.0"
     if platform.system() == "Windows":
@@ -51,9 +135,8 @@ def setupWitness(hby, alias="witness", mbx=None, aids=None, tcpPort=5631, httpPo
     doers = []
 
     # make hab
-    hab = hby.habByName(name=alias)
-    if hab is None:
-        hab = hby.makeHab(name=alias, transferable=False)
+    hab = setupWitnessHab(hby, alias=alias, keyType=keyType,
+                          selfAddressing=selfAddressing)
 
     reger = viring.Reger(name=hab.name, db=hab.db, temp=False)
     verfer = verifying.Verifier(hby=hby, reger=reger)
