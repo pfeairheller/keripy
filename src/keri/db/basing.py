@@ -58,6 +58,30 @@ MaxDupValSize = 400
 BigRefMark = b'#'  # not a Base64 char so never starts a stored CESR value
 
 
+class BigValMixin:
+    """
+    Mixin for dupsort Subers whose serialized values may exceed the LMDB
+    dupsort value limit, such as escrows of large (ML-DSA) signatures.
+    Values larger than MaxDupValSize are stored in Baser .bigs keyed by
+    digest and the dupsort db holds BigRefMark + digest, same as for the
+    .sigs .wigs etc dbs. Requires .db to be a Baser with .bigs.
+
+    Removal by value serializes val too, which stores it in .bigs when big if
+    not already there. That is idempotent and leaves no dangling reference.
+    """
+
+    def _ser(self, val):
+        return self.db._bigIn(super()._ser(val))
+
+    def _des(self, val):
+        return super()._des(self.db._bigOut(val))
+
+
+class BigB64OnIoDupSuber(BigValMixin, subing.B64OnIoDupSuber):
+    """B64OnIoDupSuber that stores values too big for dupsort in .bigs"""
+
+
+
 MIGRATIONS = [
     ("0.6.8", ["hab_data_rename"]),
     ("1.0.0", ["add_key_and_reg_state_schemas"]),
@@ -1033,7 +1057,7 @@ class Baser(dbing.LMDBer):
         self.pdes = subing.OnIoDupSuber(db=self, subkey='pdes.')
         self.udes = subing.CatCesrSuber(db=self, subkey='udes.',
                                         klas=(coring.Seqner, coring.Saider))
-        self.uwes = subing.B64OnIoDupSuber(db=self, subkey='uwes.')
+        self.uwes = BigB64OnIoDupSuber(db=self, subkey='uwes.')  # wigs may be big
         self.ooes = self.env.open_db(key=b'ooes.', dupsort=True)
         self.dels = self.env.open_db(key=b'dels.', dupsort=True)
         self.ldes = self.env.open_db(key=b'ldes.', dupsort=True)
@@ -2297,6 +2321,42 @@ class Baser(dbing.LMDBer):
         Duplicates are inserted in lexocographic order not insertion order.
         """
         return self.putVals(self.wigs, key, [self._bigIn(val) for val in vals])
+
+    def _wigIndices(self, key):
+        """Returns set of witness indices of wigs stored at key"""
+        return {indexing.Siger(qb64b=bytes(wig)).index for wig in self.getWigs(key)}
+
+    def addUniqueWig(self, key, val):
+        """
+        Add witness indexed signature val at key unless a wig with the same
+        witness index is already stored. Randomized (ECDSA, ML-DSA) signing
+        yields distinct valid sigs from the same witness, which must count once.
+
+        Returns:
+            result (bool): True if added, False if dup val or dup index
+        """
+        val = val.encode("utf-8") if hasattr(val, "encode") else bytes(val)
+        if indexing.Siger(qb64b=val).index in self._wigIndices(key):
+            return False
+        return self.addWig(key, val)
+
+    def putUniqueWigs(self, key, vals):
+        """
+        Put witness indexed signatures vals at key skipping any whose witness
+        index is already stored or repeated in vals. See addUniqueWig.
+
+        Returns:
+            result (bool): True if any added, False otherwise
+        """
+        indices = self._wigIndices(key)
+        uvals = []
+        for val in vals:
+            val = val.encode("utf-8") if hasattr(val, "encode") else bytes(val)
+            index = indexing.Siger(qb64b=val).index
+            if index not in indices:
+                indices.add(index)
+                uvals.append(val)
+        return self.putWigs(key, uvals) if uvals else False
 
     def addWig(self, key, val):
         """

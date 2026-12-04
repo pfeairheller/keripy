@@ -20,7 +20,7 @@ from keri.core.coring import (Diger, MtrDex, Matter,
                               Cigar,
                               Seqner, Verfer, Prefixer, DigDex)
 from keri.core.indexing import (IdrDex, IdxSigDex, Indexer, Siger)
-from keri.core.eventing import Kever, Kevery
+from keri.core.eventing import Kever, Kevery, verifySigs
 from keri.core.eventing import (SealDigest, SealRoot, SealBacker,
                                 SealEvent, SealLast, StateEvent, StateEstEvent)
 from keri.core.eventing import (TraitDex, LastEstLoc, Kinds, versify,
@@ -4974,6 +4974,52 @@ def test_load_event(mockHelpingNowUTC):
                        'witnesses': ['BAbSj3jfaeJbpuqg0WtvHw31UoRZOnN_RZQYBwbAqteP']}
 
     """End Test"""
+
+
+def test_unique_sig_indices():
+    """
+    Test that distinct valid signatures at the same index from randomized
+    (ECDSA, ML-DSA) signing count once toward thresholds and that only one
+    witness indexed signature per index is stored.
+    """
+    from keri.core import Tholder
+    from keri.db import basing as dbbasing
+
+    ser = b'event bytes'
+    for code in (coring.MtrDex.ECDSA_256r1_Seed, coring.MtrDex.ML_DSA_44_Seed):
+        signers = [Signer(code=code) for _ in range(3)]
+        verfers = [signer.verfer for signer in signers]
+        s0a = signers[0].sign(ser, index=0)
+        s0b = signers[0].sign(ser, index=0)
+        s1 = signers[1].sign(ser, index=1)
+        assert s0a.qb64 != s0b.qb64  # randomized signing
+        vsigers, vindices = verifySigs(raw=ser, sigers=[s0a, s0b], verfers=verfers)
+        assert vindices == [0] and len(vsigers) == 1
+        assert not Tholder(sith='2').satisfy(vindices)  # one key can't satisfy 2
+        vsigers, vindices = verifySigs(raw=ser, sigers=[s0a, s0b, s1], verfers=verfers)
+        assert vindices == [0, 1]
+        assert Tholder(sith='2').satisfy(vindices)
+
+    # out of range index skipped not raised
+    assert verifySigs(raw=ser, sigers=[signers[0].sign(ser, index=5)],
+                      verfers=verfers) == ([], [])
+
+    # numeric threshold counts unique indices
+    assert not Tholder(sith='2').satisfy([0, 0])
+    assert Tholder(sith='2').satisfy([1, 0, 1])
+
+    with dbbasing.openDB() as db:
+        key = dbing.dgKey(b'EpreAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+                          b'EdigAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA')
+        assert db.putUniqueWigs(key, [s0a.qb64b, s0b.qb64b])  # second skipped
+        assert [bytes(w) for w in db.getWigs(key)] == [s0a.qb64b]
+        assert not db.addUniqueWig(key, s0b.qb64b)
+        assert not db.addUniqueWig(key, s0a.qb64)
+        assert db.addUniqueWig(key, s1.qb64b)
+        assert db.cntWigs(key) == 2
+        assert not db.putUniqueWigs(key, [s0b.qb64b])
+
+    """Done Test"""
 
 
 if __name__ == "__main__":

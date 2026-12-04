@@ -371,11 +371,14 @@ def verifySigs(raw, sigers, verfers):
 
     Assigns appropriate verfer from verfers to each siger based on siger index
     If no signatures verify then sigers and indices are empty
+    Skips sigers whose index is out of range of verfers or whose verfer is
+    None, such as a witness whose key state is not yet known.
+    Returns at most one verified siger per index so vindices are unique.
 
     Parameters:
         raw (bytes) signed data
         sigers is list of indexed Siger instances (signatures)
-        verfers is list of Verfer instance (public keys)
+        verfers is list of Verfer instance (public keys) or None when unknown
 
     """
     if sigers is None:
@@ -389,20 +392,76 @@ def verifySigs(raw, sigers, verfers):
 
     # verify indexes of attached signatures against verifiers and assign
     # verfer to each siger
-    for siger in usigers:
-        if siger.index >= len(verfers):
-            logger.info("Skipped sig: Index=%s to large.", siger.index)
-        siger.verfer = verfers[siger.index]  # assign verfer
-
     # create lists of unique verified signatures and indices
     vindices = []
     vsigers = []
     for siger in usigers:
+        if siger.index >= len(verfers):
+            logger.info("Skipped sig: Index=%s to large.", siger.index)
+            continue
+        if verfers[siger.index] is None:
+            logger.info("Skipped sig: Index=%s no known verifier.", siger.index)
+            continue
+        if siger.index in vindices:  # already have verified sig at index
+            # Distinct sigs at same index may each verify, e.g. randomized
+            # (ECDSA, ML-DSA) or malleable (ECDSA) signatures, so keep only
+            # first so one key never counts more than once toward threshold
+            logger.info("Skipped sig: Index=%s duplicate.", siger.index)
+            continue
+        siger.verfer = verfers[siger.index]  # assign verfer
         if siger.verfer.verify(siger.raw, raw):
             vindices.append(siger.index)
             vsigers.append(siger)
 
     return (vsigers, vindices)
+
+
+def fetchWitnessVerfers(wits, kevers):
+    """
+    Returns tuple (werfers, pending) of the witness verifiers for the witness
+    list wits, where witness indexed signatures (wigs) index into wits.
+
+    A witness identifier prefix is either:
+        basic non-transferable: the prefix is the witness public key itself.
+        self-addressing (digest): the prefix of a non-transferable KEL whose
+            inception event has exactly one signing key and no next key
+            digests. The key comes from the witness key state in kevers.
+
+    Returns:
+        result (tuple): (werfers, pending) where:
+            werfers (list[Verfer | None]): one entry per wit in wits. None
+                means the witness's signatures can't be verified, either
+                because its key state is not yet known or it is invalid.
+            pending (set[int]): indices into wits of self-addressing witnesses
+                whose key state is not yet known, so that signatures from them
+                may be escrowed until their KEL is available.
+
+    Parameters:
+        wits (Iterable[str]): qb64 witness identifier prefixes
+        kevers (dict): Kever instances keyed by prefix qb64
+    """
+    werfers = []
+    pending = set()
+    for index, wit in enumerate(wits):
+        wit = wit.qb64 if isinstance(wit, Prefixer) else wit
+        code = Prefixer(qb64=wit).code
+        if code in DigDex:  # self-addressing witness needs its key state
+            kever = kevers.get(wit) if kevers is not None else None
+            if kever is None:
+                pending.add(index)
+                werfers.append(None)
+            elif kever.transferable or len(kever.verfers) != 1:
+                logger.info("Invalid witness %s: must be non-transferable "
+                            "with one signing key.", wit)
+                werfers.append(None)
+            else:
+                werfers.append(kever.verfers[0])
+        elif code in NonTransDex:  # basic so public key is prefix
+            werfers.append(Verfer(qb64=wit))
+        else:
+            logger.info("Invalid witness %s: transferable basic prefix.", wit)
+            werfers.append(None)
+    return (werfers, pending)
 
 
 def validateSigs(serder, sigers, verfers, tholder):
@@ -1310,10 +1369,7 @@ def messagize(serder, *, sigers=None, seal=None, wigers=None, cigars=None,
     if wigers:
         atc.extend(Counter(Codens.WitnessIdxSigs, count=len(wigers),
                            gvrsn=kering.Vrsn_1_0).qb64b)
-        for wiger in wigers:
-            if wiger.verfer and wiger.verfer.code not in NonTransDex:
-                raise ValueError("Attempt to use tranferable prefix={} for "
-                                 "receipt.".format(wiger.verfer.qb64))
+        for wiger in wigers:  # witness key may be from self-addressing witness KEL
             atc.extend(wiger.qb64b)
 
     if cigars:
@@ -2320,7 +2376,11 @@ class Kever:
                                          f"{self.prefixes}, {wits=}, "
                                          f"delgator={delpre}.")
 
-        werfers = [Verfer(qb64=wit) for wit in wits]  # get witness public key verifiers
+        # get witness public key verifiers, None when unknown
+        werfers, pending = fetchWitnessVerfers(wits, self.db.kevers)
+        if pending and wigers:  # escrow wigs of witnesses with unknown key state
+            self.escrowUWigs(serder=serder,
+                             wigers=[wiger for wiger in wigers if wiger.index in pending])
         # get unique verified wigers and windices lists from wigers list
         wigers, windices = verifySigs(raw=serder.raw, sigers=wigers, verfers=werfers)
         # each wiger now has added to it a werfer of its wit in its .verfer property
@@ -3143,7 +3203,7 @@ class Kever:
         if sigers:
             self.db.putSigs(dgkey, [siger.qb64b for siger in sigers])  # idempotent
         if wigers:
-            self.db.putWigs(dgkey, [siger.qb64b for siger in wigers])
+            self.db.putUniqueWigs(dgkey, [siger.qb64b for siger in wigers])
         if wits:
             self.db.wits.put(keys=dgkey, vals=[coring.Prefixer(qb64=w) for w in wits])
 
@@ -3232,7 +3292,7 @@ class Kever:
         self.db.putSigs(dgkey, [siger.qb64b for siger in sigers])
         self.db.putEvt(dgkey, serder.raw)
         if wigers:
-            self.db.putWigs(dgkey, [siger.qb64b for siger in wigers])
+            self.db.putUniqueWigs(dgkey, [siger.qb64b for siger in wigers])
         if seqner and saider:
             #couple = seqner.qb64b + saider.qb64b
             #self.db.putUde(dgkey, couple)  # idempotent
@@ -3274,7 +3334,7 @@ class Kever:
         self.db.putSigs(dgkey, [siger.qb64b for siger in sigers])
         self.db.putEvt(dgkey, serder.raw)
         if wigers:
-            self.db.putWigs(dgkey, [siger.qb64b for siger in wigers])
+            self.db.putUniqueWigs(dgkey, [siger.qb64b for siger in wigers])
         self.db.delegables.add(snKey(serder.preb, serder.sn), serder.saidb)
         # log escrowed
         logger.debug("Kever: escrowed delegable event =\n%s\n", serder.pretty())
@@ -3303,7 +3363,7 @@ class Kever:
         if sigers:
             self.db.putSigs(dgkey, [siger.qb64b for siger in sigers])
         if wigers:
-            self.db.putWigs(dgkey, [siger.qb64b for siger in wigers])
+            self.db.putUniqueWigs(dgkey, [siger.qb64b for siger in wigers])
         if seqner and saider:
             self.db.udes.put(keys=dgkey, val=(seqner, saider))  # idempotent
 
@@ -3347,7 +3407,7 @@ class Kever:
         if sigers:
             self.db.putSigs(dgkey, [siger.qb64b for siger in sigers])
         if wigers:
-            self.db.putWigs(dgkey, [siger.qb64b for siger in wigers])
+            self.db.putUniqueWigs(dgkey, [siger.qb64b for siger in wigers])
         if seqner and saider:
             self.db.udes.put(keys=dgkey, val=(seqner, saider))  # idempotent
 
@@ -3366,6 +3426,29 @@ class Kever:
         logger.trace("Event Body=\n%s\n", serder.pretty())
         return self.db.addPwe(snKey(serder.preb, serder.sn), serder.saidb)
 
+
+    def escrowUWigs(self, serder, wigers):
+        """
+        Escrow witness indexed signatures (wigs) on event serder from witnesses
+        whose key state is not yet known, i.e. self-addressing witnesses whose
+        KEL has not been seen. Uses the unverified witness receipt escrow .uwes
+        so Kevery.processEscrowUnverWitness verifies and adds them once the
+        witness KEL is known.
+
+        Parameters:
+            serder (SerderKERI): instance of event
+            wigers (list[Siger]): witness indexed signatures on event
+        """
+        if not wigers:
+            return
+        self.db.putDts(dgKey(serder.preb, serder.saidb),
+                       helping.nowIso8601().encode("utf-8"))  # idempotent
+        for wiger in wigers:
+            self.db.uwes.addOn(keys=serder.preb, on=serder.sn,
+                               val=(serder.said, wiger.qb64))
+        logger.debug("Kever: escrowed %d wigs from unknown witnesses of "
+                     "pre=%s sn=%x said=%s", len(wigers), serder.pre,
+                     serder.sn, serder.said)
 
     def escrowPDEvent(self, serder, *, sigers=None, wigers=None,
                       seqner=None, saider=None, local=True):
@@ -3403,7 +3486,7 @@ class Kever:
         if sigers:  # idempotent
             self.db.putSigs(dgkey, [siger.qb64b for siger in sigers])
         if wigers:  # idempotent
-            self.db.putWigs(dgkey, [siger.qb64b for siger in wigers])
+            self.db.putUniqueWigs(dgkey, [siger.qb64b for siger in wigers])
         if seqner and saider:  # non-idempotent pin to repair replace
             self.db.udes.pin(keys=dgkey, val=(seqner, saider))  # non-idempotent
             logger.debug(f"Kever state: Replaced escrow source couple sn="
@@ -3939,7 +4022,12 @@ class Kevery:
                                                      verfers=eserder.verfers)
 
                         wits = [wit.qb64 for wit in self.fetchWitnessState(pre, sn)]
-                        werfers = [Verfer(qb64=wit) for wit in wits]
+                        werfers, pending = fetchWitnessVerfers(wits, self.kevers)
+                        if pending and wigers:  # wit key state unknown so escrow
+                            self.escrowUWReceipt(serder=serder,
+                                                 wigers=[wiger for wiger in wigers
+                                                         if wiger.index in pending],
+                                                 said=serder.said)
                         wigers, windices = verifySigs(raw=serder.raw,
                                                       sigers=wigers,
                                                       verfers=werfers)
@@ -4041,7 +4129,7 @@ class Kevery:
                         index = wits.index(rpre)
                         # create witness indexed signature
                         wiger = Siger(raw=cigar.raw, index=index, verfer=cigar.verfer)
-                        self.db.addWig(key=dgkey, val=wiger.qb64b)  # write to db
+                        self.db.addUniqueWig(key=dgkey, val=wiger.qb64b)  # write to db
                     else:  # not witness rect write receipt couple to database .rcts
                         couple = cigar.verfer.qb64b + cigar.qb64b
                         self.db.addRct(key=dgkey, val=couple)
@@ -4096,13 +4184,18 @@ class Kevery:
                                        val=quadruple)  # dups kept
 
             wits = [wit.qb64 for wit in self.fetchWitnessState(pre, sn)]
+            werfers, pending = fetchWitnessVerfers(wits, self.kevers)
+            unknowns = []  # wigers from witnesses with unknown key state
             for wiger in wigers:
                 # assign verfers from witness list
                 if wiger.index >= len(wits):
                     continue  # skip invalid witness index
-                wiger.verfer = Verfer(qb64=wits[wiger.index])  # assign verfer
-                if wiger.verfer.transferable:  # skip transferable verfers
+                if wiger.index in pending:  # escrow until witness KEL known
+                    unknowns.append(wiger)
+                    continue
+                if werfers[wiger.index] is None:
                     continue  # skip invalid witness prefix
+                wiger.verfer = werfers[wiger.index]  # assign verfer
 
                 if not self.lax and wiger.verfer.qb64 in self.prefixes:  # own is witness
                     if pre in self.prefixes:  # skip own receiptor of own event
@@ -4120,7 +4213,10 @@ class Kevery:
 
                 if wiger.verfer.verify(wiger.raw, lserder.raw):
                     # write receipt indexed sig to database
-                    self.db.addWig(key=dgkey, val=wiger.qb64b)
+                    self.db.addUniqueWig(key=dgkey, val=wiger.qb64b)
+
+            if unknowns:
+                self.escrowUWReceipt(serder=serder, wigers=unknowns, said=ked["d"])
 
 
         else:  # no events to be receipted yet at that sn so escrow
@@ -4213,7 +4309,7 @@ class Kevery:
                     index = wits.index(rpre)
                     # create witness indexed signature and write to db
                     wiger = Siger(raw=cigar.raw, index=index, verfer=cigar.verfer)
-                    self.db.addWig(key=dgKey(pre, ldig), val=wiger.qb64b)
+                    self.db.addUniqueWig(key=dgKey(pre, ldig), val=wiger.qb64b)
                 else:  # write receipt couple to database
                     couple = cigar.verfer.qb64b + cigar.qb64b
                     self.db.addRct(key=dgKey(pre, ldig), val=couple)
@@ -5022,7 +5118,7 @@ class Kevery:
         self.db.putSigs(dgkey, [siger.qb64b for siger in sigers])
         self.db.putEvt(dgkey, serder.raw)
         if wigers:
-            self.db.putWigs(dgkey, [siger.qb64b for siger in wigers])
+            self.db.putUniqueWigs(dgkey, [siger.qb64b for siger in wigers])
         if seqner and saider:
             #couple = seqner.qb64b + saider.qb64b
             #self.db.putUde(dgkey, couple)  # idempotent
@@ -5062,7 +5158,7 @@ class Kevery:
         self.db.putSigs(dgkey, [siger.qb64b for siger in sigers])
         self.db.putEvt(dgkey, serder.raw)
         if wigers:
-            self.db.putWigs(dgkey, [siger.qb64b for siger in wigers])
+            self.db.putUniqueWigs(dgkey, [siger.qb64b for siger in wigers])
         if seqner and saider:
             #couple = seqner.qb64b + saider.qb64b
             #self.db.putUde(dgkey, couple)  # idempotent
@@ -6044,6 +6140,11 @@ class Kevery:
                                                      sn=sn,
                                                      rsaider=rdigerClassed,
                                                      wiger=wigerClassed)
+                if not found:  # not partially witnessed so maybe accepted
+                    found = self._processEscrowFindAccepted(pre=pre,
+                                                            sn=sn,
+                                                            rsaider=rdigerClassed,
+                                                            wiger=wigerClassed)
 
                 if not found:  # no partial witness escrow of event found
                     # so keep in escrow by raising UnverifiedWitnessReceiptError
@@ -6198,7 +6299,7 @@ class Kevery:
                             index = wits.index(rpre)
                             # create witness indexed signature and write to db
                             wiger = Siger(raw=cigar.raw, index=index, verfer=cigar.verfer)
-                            self.db.addWig(key=dgKey(pre, serder.said), val=wiger.qb64b)
+                            self.db.addUniqueWig(key=dgKey(pre, serder.said), val=wiger.qb64b)
                         else:  # write receipt couple to database
                             couple = cigar.verfer.qb64b + cigar.qb64b
                             self.db.addRct(key=dgKey(pre, serder.said), val=couple)
@@ -6452,6 +6553,48 @@ class Kevery:
             key = ekey  # setup next while iteration, with key after ekey
 
 
+    def _processEscrowFindAccepted(self, pre, sn, rsaider, wiger):
+        """
+        Support method for processEscrowUnverWitness to add an escrowed witness
+        indexed signature to an event already accepted into its KEL, such as
+        one whose witness key state was unknown when the event was accepted
+        because other witnesses had already satisfied the toad.
+
+        Returns:
+            found (bool): True means accepted event found and wig verified and
+                added to .wigs. False means no accepted event matches rsaider.
+
+        Raises:
+            UnverifiedWitnessReceiptError if witness key state still unknown
+            ValidationError if bad index, invalid witness, or bad signature
+
+        Parameters:
+            pre (str): prefix of receipted event controller kel
+            sn (int): sequence number of receipted event
+            rsaider (Diger): digest of receipted event from receipt
+            wiger (Siger): witness indexed signature from receipt
+        """
+        ldig = self.db.getKeLast(key=snKey(pre, sn))
+        if ldig is None or bytes(ldig) != rsaider.qb64b:
+            return False
+        serder = serdering.SerderKERI(raw=bytes(self.db.getEvt(dgKey(pre, bytes(ldig)))))
+        wits = [wit.qb64 for wit in self.fetchWitnessState(pre, sn)]
+        if wiger.index >= len(wits):
+            raise ValidationError(f"UWE Bad witness receipt index={wiger.index}"
+                                  f" at pre={pre} sn={sn:x}")
+        werfers, pending = fetchWitnessVerfers(wits, self.kevers)
+        if wiger.index in pending:
+            raise UnverifiedWitnessReceiptError(f"UWE Unknown key state of "
+                                                f"witness={wits[wiger.index]} "
+                                                f"at pre={pre} sn={sn:x}")
+        if (werfer := werfers[wiger.index]) is None:
+            raise ValidationError(f"UWE Invalid witness={wits[wiger.index]} "
+                                  f"at pre={pre} sn={sn:x}")
+        if not werfer.verify(wiger.raw, serder.raw):
+            raise ValidationError(f"UWE Bad witness receipt wig at pre={pre} sn={sn:x}")
+        self.db.addUniqueWig(key=dgKey(pre, serder.said), val=wiger.qb64b)
+        return True
+
     def _processEscrowFindUnver(self, pre, sn, rsaider, wiger=None, cigar=None):
         """
         ToDo XXXX Incomplete Placeholder
@@ -6540,7 +6683,17 @@ class Kevery:
                     logger.trace("Kevery unescrow error: %s", msg)
                     raise ValidationError(msg)
 
-                wiger.verfer = Verfer(qb64=wits[wiger.index])
+                werfers, pending = fetchWitnessVerfers(wits, self.kevers)
+                if wiger.index in pending:  # witness KEL not yet known so keep
+                    msg = (f"PWE Unknown key state of witness={wits[wiger.index]}"
+                           f" for receipt at pre={pre} sn={sn:x}")
+                    logger.trace("Kevery unescrow error: %s", msg)
+                    raise UnverifiedWitnessReceiptError(msg)
+                if werfers[wiger.index] is None:  # invalid witness
+                    msg = f"PWE Invalid witness={wits[wiger.index]} at pre={pre} sn={sn:x}"
+                    logger.trace("Kevery unescrow error: %s", msg)
+                    raise ValidationError(msg)
+                wiger.verfer = werfers[wiger.index]
                 found = True
                 break  # done with search have caller add wig.
 
@@ -6550,7 +6703,7 @@ class Kevery:
                 msg = f"PWE Bad escrowed witness receipt wig at pre={pre} sn={sn:x}."
                 logger.trace("Kevery unescrow error: %s", msg)
                 raise ValidationError(msg)
-            self.db.addWig(key=dgKey(pre, serder.said), val=wiger.qb64b)
+            self.db.addUniqueWig(key=dgKey(pre, serder.said), val=wiger.qb64b)
             # processEscrowPartialWigs removes from this .Pwes escrow
             # when fully witnessed using self.db.delPwe(snkey, dig)
 

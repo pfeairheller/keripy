@@ -5,6 +5,8 @@ tests delegation primaily from keri.core.eventing
 """
 import os
 
+import pytest
+
 from keri import help
 
 from keri import core
@@ -633,6 +635,155 @@ def test_out_of_order_witnessed_events():
 
         pwedig = bamHby.db.getPwes(dbing.snKey(bobHab.pre.encode("utf-8"), 1))
         assert pwedig == []
+
+
+def test_self_addressing_witnesses():
+    """
+    Test witnesses with self-addressing non-transferable identifiers, i.e. an
+    inception event with one signing key and no next keys. Such witnesses may
+    use large (ML-DSA) keys since the prefix is a digest not the key itself.
+    Validators need the witness KEL to verify its witness indexed signatures
+    and escrow those signatures until the witness KEL is known.
+
+    cam is controller
+    van is validator
+    wes is self-addressing ML-DSA witness
+    wok is basic Ed25519 witness
+    """
+    from keri.core import MtrDex
+    from keri.core.coring import Prefixer
+
+    salt = core.Salter(raw=b'abcdef0123456789').qb64
+
+    with habbing.openHby(name="cam", base="test", salt=salt) as camHby, \
+         habbing.openHby(name="van", base="test", salt=salt) as vanHby, \
+         habbing.openHby(name="vic", base="test", salt=salt) as vicHby, \
+         habbing.openHby(name="wes", base="test", salt=salt) as wesHby, \
+         habbing.openHby(name="wok", base="test", salt=salt) as wokHby:
+
+        # self-addressing non-transferable witness with ML-DSA key
+        wesHab = wesHby.makeHab(name='wes', transferable=False,
+                                code=MtrDex.Blake3_256,
+                                icode=MtrDex.ML_DSA_65_Seed)
+        assert wesHab.pre.startswith('E') and len(wesHab.pre) == 44
+        assert wesHab.kever.prefixer.transferable  # digest code
+        assert not wesHab.kever.transferable  # but no next keys
+        assert wesHab.kever.ndigers == []
+        assert [v.code for v in wesHab.kever.verfers] == [MtrDex.ML_DSA_65N]
+        wesKvy = eventing.Kevery(db=wesHab.db, lax=False, local=False)
+
+        # basic witness default unchanged
+        wokHab = wokHby.makeHab(name='wok', transferable=False)
+        assert wokHab.pre == wokHab.kever.verfers[0].qb64
+        assert wokHab.kever.prefixer.code == MtrDex.Ed25519N
+        wokKvy = eventing.Kevery(db=wokHab.db, lax=False, local=False)
+
+        # default transferable hab unchanged
+        assert camHby.makeHab(name='tmp').kever.prefixer.code == MtrDex.Blake3_256
+
+        # fetchWitnessVerfers
+        wits = [wesHab.pre, wokHab.pre]
+        werfers, pending = eventing.fetchWitnessVerfers(wits, kevers={})
+        assert werfers[0] is None and werfers[1].qb64 == wokHab.pre
+        assert pending == {0}
+        werfers, pending = eventing.fetchWitnessVerfers(
+            [Prefixer(qb64=wit) for wit in wits], kevers=wesHby.db.kevers)
+        assert werfers[0].qb64 == wesHab.kever.verfers[0].qb64
+        assert pending == set()
+        # transferable KEL is invalid witness, not pending
+        tmp = camHby.habByName('tmp')
+        werfers, pending = eventing.fetchWitnessVerfers([tmp.pre], kevers=camHby.db.kevers)
+        assert werfers == [None] and pending == set()
+        # transferable basic prefix is invalid witness
+        werfers, pending = eventing.fetchWitnessVerfers([tmp.kever.verfers[0].qb64], kevers={})
+        assert werfers == [None] and pending == set()
+
+        # verifySigs skips unknown verfers and out of range index
+        sigers = wesHab.mgr.sign(ser=b'abc', verfers=wesHab.kever.verfers, indices=[3])
+        assert eventing.verifySigs(raw=b'abc', sigers=sigers, verfers=[None]) == ([], [])
+
+        # cam witnessed by self-addressing wes only, toad 1
+        camHab = camHby.makeHab(name='cam', wits=[wesHab.pre], toad=1)
+        camKvy = eventing.Kevery(db=camHab.db, lax=False, local=False)
+        camIcpMsg = camHab.makeOwnInception()
+
+        # witness accepts and receipts with indexed witness signature
+        parsing.Parser().parse(ims=bytearray(camIcpMsg), kvy=wesKvy, local=True)
+        assert wesKvy.kevers[camHab.pre].sn == 0
+        rctMsg = wesHab.processCues(wesKvy.cues)
+        # first receipt of icp is preceded by witness's own icp so receiver
+        # learns witness KEL needed to verify its indexed signature
+        wserder = serdering.SerderKERI(raw=bytes(rctMsg))
+        assert wserder.ilk == 'icp' and wserder.pre == wesHab.pre
+        assert b'"t":"rct"' in rctMsg
+        dgkey = dbing.dgKey(pre=camHab.pre, dig=camHab.kever.serder.said)
+        assert len(wesHab.db.getWigs(dgkey)) == 1  # witness stored own wig
+
+        # witness receipt alone escrows at cam until wes KEL known
+        rctOnly = wesHab.witness(camHab.kever.serder)
+        assert serdering.SerderKERI(raw=bytes(rctOnly)).ilk == 'rct'
+        parsing.Parser().parse(ims=bytearray(rctOnly), kvy=camKvy, local=True)
+        assert camHab.db.getWigs(dgkey) == []
+        assert len(list(camHab.db.uwes.getItemIter())) == 1
+        camKvy.processEscrows()
+        assert len(list(camHab.db.uwes.getItemIter())) == 1  # still unknown
+        # icp + rct from cues teaches cam wes KEL; escrow then resolves
+        parsing.Parser().parse(ims=bytearray(rctMsg), kvy=camKvy, local=True)
+        assert wesHab.pre in camKvy.kevers
+        camKvy.processEscrows()
+        assert len(camHab.db.getWigs(dgkey)) == 1
+        assert list(camHab.db.uwes.getItemIter()) == []
+
+        # van validator gets cam KEL with wig before knowing wes KEL
+        vanKvy = eventing.Kevery(db=vanHby.db, lax=False, local=False)
+        camKel = bytearray(camHab.replay())
+        parsing.Parser().parse(ims=bytearray(camKel), kvy=vanKvy, local=False)
+        assert camHab.pre not in vanKvy.kevers  # partially witnessed escrow
+        assert len(list(vanHby.db.uwes.getItemIter())) == 1
+        vanKvy.processEscrows()
+        assert camHab.pre not in vanKvy.kevers  # still unknown witness
+        # learn wes KEL then escrows complete
+        parsing.Parser().parse(ims=bytearray(wesHab.replay()), kvy=vanKvy, local=False)
+        vanKvy.processEscrows()
+        assert vanKvy.kevers[camHab.pre].sn == 0
+        assert len(vanHby.db.getWigs(dgkey)) == 1
+        assert list(vanHby.db.uwes.getItemIter()) == []
+
+        # vic knows wes KEL first so cam KEL accepted directly
+        vicKvy = eventing.Kevery(db=vicHby.db, lax=False, local=False)
+        parsing.Parser().parse(ims=bytearray(wesHab.replay()), kvy=vicKvy, local=False)
+        parsing.Parser().parse(ims=bytearray(camKel), kvy=vicKvy, local=False)
+        assert vicKvy.kevers[camHab.pre].sn == 0
+
+        # mixed witnesses: toad satisfied by basic wok while wes unknown, late
+        # wes wig added to accepted event once wes KEL known
+        bobHab = camHby.makeHab(name='bob', wits=[wokHab.pre, wesHab.pre], toad=1)
+        bobIcp = bobHab.makeOwnInception()
+        bdgkey = dbing.dgKey(pre=bobHab.pre, dig=bobHab.kever.serder.said)
+        rcts = bytearray()
+        for hab, kvy in ((wokHab, wokKvy), (wesHab, wesKvy)):
+            parsing.Parser().parse(ims=bytearray(bobIcp), kvy=kvy, local=True)
+            rcts.extend(hab.processCues(kvy.cues))
+        parsing.Parser().parse(ims=bytearray(rcts), kvy=camKvy, local=True)
+        camKvy.processEscrows()
+        assert len(camHby.db.getWigs(bdgkey)) == 2  # cam already knows wes
+
+        with habbing.openHby(name="ned", base="test", salt=salt) as nedHby:
+            nedKvy = eventing.Kevery(db=nedHby.db, lax=False, local=False)
+            parsing.Parser().parse(ims=bytearray(bobHab.replay()), kvy=nedKvy, local=False)
+            assert nedKvy.kevers[bobHab.pre].sn == 0  # accepted via wok
+            assert len(nedHby.db.getWigs(bdgkey)) == 1
+            assert len(list(nedHby.db.uwes.getItemIter())) == 1  # wes wig
+            parsing.Parser().parse(ims=bytearray(wesHab.replay()), kvy=nedKvy, local=False)
+            nedKvy.processEscrows()
+            assert len(nedHby.db.getWigs(bdgkey)) == 2
+            assert list(nedHby.db.uwes.getItemIter()) == []
+
+        # self-addressing witness can't rotate
+        with pytest.raises(Exception):
+            wesHab.rotate()
+
+    """End Test"""
 
 
 if __name__ == "__main__":

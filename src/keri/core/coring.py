@@ -4297,7 +4297,8 @@ class Tholder:
             indices is list of indices (offsets into key list) of verified signatures
         """
         try:
-            if self.thold > 0 and len(indices) >= self.thold:  # at least one
+            # count unique indices so one key never counts more than once
+            if self.thold > 0 and len(set(indices)) >= self.thold:  # at least one
                 return True
 
         except Exception as ex:

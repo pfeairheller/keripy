@@ -1448,8 +1448,18 @@ class BaseHab:
         Returns own receipt, rct, message of serder with count code and receipt
         couples (pre+cig)
         Builds msg and then processes it into own db to validate
+
+        When own pre is self-addressing but non-transferable (no next keys),
+        such as a witness with large keys, and own pre is a witness of serder,
+        returns witness indexed receipt via .witness since the receipt couple
+        form requires the prefix to be the public key.
         """
         ked = serder.ked
+        if (self.kever.prefixer.code in coring.DigDex and
+                not self.kever.transferable and
+                (kever := self.kevers.get(serder.pre)) is not None and
+                self.pre in kever.wits):
+            return self.witness(serder)
         reserder = eventing.receipt(pre=ked["i"],
                                     sn=int(ked["s"], 16),
                                     said=serder.said)
@@ -1483,7 +1493,7 @@ class BaseHab:
         controller's KEL
 
         """
-        if self.kever.prefixer.transferable:  # not non-transferable prefix
+        if self.kever.transferable:  # not non-transferable KEL
             raise ValueError("Attempt to create witness receipt with"
                              " transferable pre={}.".format(self.pre))
         ked = serder.ked
@@ -1503,9 +1513,10 @@ class BaseHab:
                                     sn=int(ked["s"], 16),
                                     said=serder.said)
 
-        # assumes witness id is nontrans so public key is same as pre
+        # witness has one signing key either its basic prefix or for
+        # self-addressing prefix the key from its non-transferable inception
         wigers = self.mgr.sign(ser=serder.raw,
-                               pubs=[self.pre],
+                               verfers=self.kever.verfers[:1],
                                indices=[index])
 
         msg = eventing.messagize(reserder, wigers=wigers, pipelined=True)
@@ -2186,7 +2197,7 @@ class Hab(BaseHab):
     def __init__(self, **kwa):
         super(Hab, self).__init__(**kwa)
 
-    def make(self, *, secrecies=None, iridx=0, code=coring.MtrDex.Blake3_256, dcode=coring.MtrDex.Blake3_256,
+    def make(self, *, secrecies=None, iridx=0, code=None, dcode=coring.MtrDex.Blake3_256,
              icode=coring.MtrDex.Ed25519_Seed, ncode=None, transferable=True, isith=None, icount=1, nsith=None,
              ncount=None, toad=None, wits=None, delpre=None, estOnly=False, DnD=False, hidden=False, data=None,
              algo=None, salt=None, tier=None):
@@ -2197,7 +2208,12 @@ class Hab(BaseHab):
         Parameters:
             secrecies (list | None): list of secrets to preload key pairs if any
             iridx (int): initial rotation index after ingestion of secrecies
-            code (str): prefix derivation code default Blake3
+            code (str | None): prefix derivation code. None means default of
+                Blake3_256 when transferable else Ed25519N basic derivation.
+                When not transferable and code is a digest code then pre is
+                self-addressing with an inception event with no next keys,
+                which is non-transferable, such as for witnesses with large
+                (e.g. ML-DSA) keys.
             icode (str): signing key code default Ed25519
             ncode (str | None): next signing key code. None means same as icode
             dcode (str): next key derivation code default Blake3
@@ -2240,7 +2256,10 @@ class Hab(BaseHab):
         if not transferable:
             ncount = 0  # next count
             nsith = '0'
-            code = coring.MtrDex.Ed25519N
+            if code is None or code not in coring.DigDex:
+                code = coring.MtrDex.Ed25519N  # basic derivation
+        elif code is None:
+            code = coring.MtrDex.Blake3_256
 
         stem = self.name if self.ns is None else f"{self.ns}{self.name}"
         if secrecies:  # replay
