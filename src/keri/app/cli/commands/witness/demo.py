@@ -24,6 +24,11 @@ parser.add_argument("--loglevel", action="store", required=False, default=os.get
                     help="Set log level to DEBUG | INFO | WARNING | ERROR | CRITICAL. Default is CRITICAL")
 parser.add_argument('--base', '-b', help='additional optional prefix to file location of KERI keystore',
                     required=False, default="")
+parser.add_argument("--ml-dsa", dest="mlDsa", action="store_true", default=False,
+                    help="Create the demo witnesses with ML-DSA-65 keys and self-addressing "
+                         "identifiers instead of Ed25519 basic identifiers. Their identifiers differ "
+                         "from the well known demo witness identifiers. Only applies when the witnesses "
+                         "are first created, so use a --base without existing Ed25519 demo witnesses.")
 parser.set_defaults(handler=lambda args: demo(args))
 
 logger = help.ogler.getLogger()
@@ -55,20 +60,23 @@ def demo(args):
     wubHby = habbing.Habery(name="wub", salt=Salter(raw=b'wubl-the-witness').qb64, temp=False, cf=wubcf, base=args.base)
     wyzHby = habbing.Habery(name="wyz", salt=Salter(raw=b'wyzs-the-witness').qb64, temp=False, cf=wyzcf, base=args.base)
 
-    doers = [InitDoer(wan=wanHby, wil=wilHby, wes=wesHby, wit=witHby, wub=wubHby, wyz=wyzHby)]
+    keyType = "ml-dsa-65" if args.mlDsa else None
+    doers = [InitDoer(wan=wanHby, wil=wilHby, wes=wesHby, wit=witHby, wub=wubHby, wyz=wyzHby,
+                      keyType=keyType)]
 
     return doers
 
 
 class InitDoer(doing.DoDoer):
 
-    def __init__(self, wan, wil, wes, wit, wub, wyz):
+    def __init__(self, wan, wil, wes, wit, wub, wyz, keyType=None):
         self.wan = wan
         self.wil = wil
         self.wes = wes
         self.wit = wit
         self.wub = wub
         self.wyz = wyz
+        self.keyType = keyType  # None means default Ed25519 basic witnesses
 
         super(InitDoer, self).__init__(doers=[doing.doify(self.initialize)])
 
@@ -78,12 +86,18 @@ class InitDoer(doing.DoDoer):
         self.tock = tock
         _ = (yield self.tock)
 
-        wanDoers = indirecting.setupWitness(alias="wan", hby=self.wan, tcpPort=5632, httpPort=5642)
-        wilDoers = indirecting.setupWitness(alias="wil", hby=self.wil, tcpPort=5633, httpPort=5643)
-        wesDoers = indirecting.setupWitness(alias="wes", hby=self.wes, tcpPort=5634, httpPort=5644)
+        wanDoers = indirecting.setupWitness(alias="wan", hby=self.wan, tcpPort=5632, httpPort=5642,
+                                            keyType=self.keyType)
+        wilDoers = indirecting.setupWitness(alias="wil", hby=self.wil, tcpPort=5633, httpPort=5643,
+                                            keyType=self.keyType)
+        wesDoers = indirecting.setupWitness(alias="wes", hby=self.wes, tcpPort=5634, httpPort=5644,
+                                            keyType=self.keyType)
 
-        witDoers = indirecting.setupWitness(alias="wit", hby=self.wit, tcpPort=5635, httpPort=5645)
-        wubDoers = indirecting.setupWitness(alias="wub", hby=self.wub, tcpPort=5636, httpPort=5646)
-        wyzDoers = indirecting.setupWitness(alias="wyz", hby=self.wyz, tcpPort=5637, httpPort=5647)
+        witDoers = indirecting.setupWitness(alias="wit", hby=self.wit, tcpPort=5635, httpPort=5645,
+                                            keyType=self.keyType)
+        wubDoers = indirecting.setupWitness(alias="wub", hby=self.wub, tcpPort=5636, httpPort=5646,
+                                            keyType=self.keyType)
+        wyzDoers = indirecting.setupWitness(alias="wyz", hby=self.wyz, tcpPort=5637, httpPort=5647,
+                                            keyType=self.keyType)
 
         self.extend(wanDoers + wilDoers + wesDoers + witDoers + wubDoers + wyzDoers)

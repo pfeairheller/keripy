@@ -603,3 +603,25 @@ def test_run_witness_creates_ml_dsa_witness(helpers, monkeypatch):
         hby = habbing.Habery(name=name, bran=bran, temp=False)
         hby.close(clear=True)
         helpers.remove_test_dirs(name)
+
+
+def test_witness_demo_ml_dsa_option(monkeypatch):
+    """kli witness demo --ml-dsa creates demo witnesses with ML-DSA-65 keys"""
+    from keri.app.cli.commands.witness import demo as witness_demo
+
+    # avoid opening the six persistent demo Haberies and config files
+    monkeypatch.setattr(witness_demo.habbing, "Habery", lambda **kw: kw["name"])
+    monkeypatch.setattr(witness_demo.configing, "Configer", lambda **kw: None)
+    monkeypatch.setattr(witness_demo.help.ogler, "level", help.ogler.level)
+    monkeypatch.setattr(witness_demo.help.ogler, "reopen", lambda **kw: None)
+
+    args = _parse(["witness", "demo"])
+    assert args.mlDsa is False
+    doers = args.handler(args)
+    assert doers[0].keyType is None  # default Ed25519 basic witnesses unchanged
+
+    args = _parse(["witness", "demo", "--ml-dsa"])
+    assert args.mlDsa is True
+    doers = args.handler(args)
+    assert doers[0].keyType == "ml-dsa-65"
+    assert doers[0].wan == "wan"
